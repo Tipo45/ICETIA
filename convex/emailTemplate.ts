@@ -8,9 +8,9 @@ export type TicketEmailProps = {
   qrCode: string;
 };
 
-export type VerifyIdEmailProps = {
-  registrationNumber: string;
-  otp_code: string;
+export type SubmissionSuccessEmailProps = {
+  fullName: string;
+  paperTitle: string;
 }
 
 export type VerifyAdminEmailProps = {
@@ -26,6 +26,7 @@ export type ReminderEmailProps = {
 export type editorialInviteProps = {
   name: string;
   role: string;
+  token: string;
 }
 
 export type editorialAcceptanceProps = {
@@ -147,26 +148,20 @@ https://www.icetiaconference.org/
 </p>`;
 }
 
-export function verifyId({
-  registrationNumber,
-  otp_code
-}: VerifyIdEmailProps) {
+export function submissionSuccessEmail({
+  fullName,
+  paperTitle,
+}: SubmissionSuccessEmailProps) {
   return `
-  Dear Author,
+  Dear ${fullName},
 
-  A request was made to verify your registration ID: ${registrationNumber}, for paper submission at the International Conference on Emerging Technologies and Intelligent Applications (ICETIA 2027).
-  
-  To verify your identity and continue with your paper submission, please use the One-Time Password (OTP) below:
+  Thank you for submitting your paper titled "${paperTitle}" to the International Conference on Emerging Technologies, Innovations and Applications (ICETIA 2027).
 
-  ${otp_code}
-  
-  This code will expire in 10 minutes. For your security, please do not share it with anyone.
-  
-  If you did not initiate this request, you can safely ignore this email. No changes will be made to your registration.
+  Your submission has been received and is currently under review. You will be notified of the decision once the review process is complete.
 
-  Thank you for your interest in ICETIA 2027. We look forward to receiving your research contribution.
-  
-   Best regards,
+  If you have any questions, please feel free to contact us at conference@icetiaconference.org.
+
+  Best regards,
   ICETIA 2027 Organizing Committee
   `
 }
@@ -178,7 +173,7 @@ export function verifyAdminEmail({
   return `
   Dear Admin,
 
-  A request was made to verify your email: ${email}, for admin privileges at the International Conference on Emerging Technologies and Intelligent Applications (ICETIA 2027).
+  A request was made to verify your email: ${email}, for admin privileges at the International Conference on Emerging Technologies, Innovations and Applications (ICETIA 2027).
   
   To verify your identity and proceed, please use the One-Time Password (OTP) below:
 
@@ -241,8 +236,11 @@ https://www.icetiaconference.org/`
 
 export function editorInvite({
   name,
-  role
+  role,
+  token
 }: editorialInviteProps) {
+  const invitationUrl =
+        `https://icetia.vercel.app/admin/accept-invitation?token=${encodeURIComponent(token)}`;
   return `
   Dear ${name || "Colleague"},
 
@@ -273,7 +271,9 @@ Kindly confirm your acceptance of this invitation by replying to this email. Upo
 We would be honoured to have you join the ICETIA 2027 academic team and contribute to advancing research, innovation, and collaboration.
 
 Kindly confirm your acceptance of this invitation by setting your password 
-<a href="https://icetia.vercel.app/admin/accept-invitation">here</a>.
+<a href="${invitationUrl}">
+    here
+</a>.
 
 Thank you for considering this invitation. We look forward to the possibility of working with you.
 
@@ -289,8 +289,11 @@ Website: https://icetiaconference.org
 
 export function reviewerInvite({
   name,
-  role
+  role,
+  token
 }: editorialInviteProps) {
+  const invitationUrl =
+        `https://icetia.vercel.app/admin/accept-invitation?token=${encodeURIComponent(token)}`;
   return `
   Dear ${name || "Colleague"},
   
@@ -315,7 +318,9 @@ As a ${role}, your responsibilities will include:
 We would be honoured to have you join the ICETIA 2027 academic team and contribute to advancing research, innovation, and collaboration.
 
 Kindly confirm your acceptance of this invitation by setting your password 
-<a href="https://icetia.vercel.app/admin/accept-invitation">here</a>.
+<a href="${invitationUrl}">
+    here
+</a>.
 
 Thank you for considering this invitation. We look forward to the possibility of working with you.
 

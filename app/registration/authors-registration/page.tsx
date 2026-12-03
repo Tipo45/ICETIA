@@ -281,12 +281,14 @@ export default function AuthorsRegistrationPage() {
     //         return;
     //     }
 
+    //     if (!formData.paperTrack) {
+    //         toast.error("Please select a paper track.");
+    //         return;
+    //     }
+
     //     let storageId;
+    //     let paymentWindow: Window | null = null;
 
-
-    //     const paymentWindow = window.open("about:blank", "_blank");
-
-    //     let gatewayOpened = false;
     //     setIsSubmitting(true);
     //     try {
     //         if (formData.paperFile) {
@@ -319,7 +321,7 @@ export default function AuthorsRegistrationPage() {
     //             country: formData.country,
     //             degree: formData.degree as Degree,
     //             department: formData.department,
-    //             paperTrack: formData.paperTrack,
+    //             paperTrack: formData.paperTrack as PaperTracks,
     //             paperTitle: formData.paperTitle,
     //             paperFileId: storageId,
     //             coAuthors: formData.coAuthors.map((author) => ({
@@ -330,68 +332,17 @@ export default function AuthorsRegistrationPage() {
 
     //         const registrationId = registration.registrationId;
 
-    //         const result = await fetch("/api/payment", {
-    //             method: "POST",
-    //             headers: {
-    //                 "Content-Type": "application/json"
-    //             },
-    //             body: JSON.stringify({
-    //                 email: formData.email,
-    //                 amount: (paymentValue - 5000) * 100,
-    //                 registrationId,
-    //             })
-    //         });
+    //         router.push(`/registration/successs/${registrationId}`)
 
-    //         const paystackResult = await result.json();
-
-    //         if (!result.ok || !paystackResult.status) {
-    //             throw new Error(
-    //                 paystackResult?.message || "Payment initialization failed."
-    //             );
-    //         }
-
-    //         if (paymentWindow && !paymentWindow.closed) {
-    //             paymentWindow.location.href =
-    //                 paystackResult.data.authorization_url;
-
-    //             gatewayOpened = true;
-    //         } else {
-    //             // Popup blocked or closed: fall back to same-tab checkout.
-    //             router.push(paystackResult.data.authorization_url);
-    //             return;
-    //         }
-
-    //         const monitor = window.setInterval(() => {
-    //             if (paymentWindow.closed) {
-    //                 window.clearInterval(monitor);
-
-    //                 setIsSubmitting(false);
-
-    //                 // This means the gateway was closed, not that
-    //                 // the transaction is confirmed to have failed.
-    //                 setPaymentStatus("cancelled");
-
-    //                 toast.info(
-    //                     "Payment window closed. Please check your payment status before retrying."
-    //                 );
-    //             }
-    //         }, 1000);
-
-
-    //         setIsSubmitting(false);
     //     } catch (error: unknown) {
-    //         if (paymentWindow && !paymentWindow.closed) {
-    //             paymentWindow.close();
-    //         }
-
     //         setIsSubmitting(false);
-    //         setPaymentStatus("idle");
-
     //         toast.error(
     //             error instanceof Error
     //                 ? "Email has already been registered"
     //                 : "Something went wrong. Please try again."
     //         );
+    //     } finally {
+    //         setIsSubmitting(false);
     //     }
     // };
 
@@ -464,7 +415,7 @@ export default function AuthorsRegistrationPage() {
                 },
                 body: JSON.stringify({
                     email: formData.email,
-                    amount: (paymentValue - 5000) * 100,
+                    amount: paymentValue * 100,
                     registrationId,
                 }),
             });
@@ -514,8 +465,6 @@ export default function AuthorsRegistrationPage() {
             setIsSubmitting(false);
         }
     };
-
-
 
     return (
         <main className="min-h-screen bg-white text-slate-900">
@@ -629,8 +578,7 @@ export default function AuthorsRegistrationPage() {
                             Fee
                         </p>
                         <p className="mt-1 text-sm font-semibold">
-                            ₦{(paymentValue - 5000).toLocaleString()} {" "}
-                            <span className="text-slate-400 line-through">₦{paymentValue.toLocaleString()}</span>
+                            ₦{(paymentValue).toLocaleString()}
                         </p>
                     </div>
 
@@ -640,7 +588,7 @@ export default function AuthorsRegistrationPage() {
                         </p>
                         <p className="mt-1 flex items-center gap-2 text-sm font-semibold">
                             <BsClockHistory className="text-blue-600" />
-                            1st December, 2026
+                            31st March, 2027
                         </p>
                     </div>
 
@@ -852,12 +800,8 @@ export default function AuthorsRegistrationPage() {
                                 </p>
 
                                 <p className="mt-1 text-4xl font-semibold tracking-tight lg:text-5xl">
-                                    ₦{(paymentValue - paymentValue * 0.125).toLocaleString()} {" "}
-                                    <span className="text-md text-slate-400 line-through"> ₦
-                                        {paymentValue.toLocaleString()}</span>
+                                    ₦{paymentValue.toLocaleString()}
                                 </p>
-
-                                <p className="animate-pulse text-blue-500 font-semibold">Early Bird Registration</p>
                             </div>
 
                             <div className="mt-6">
@@ -973,9 +917,9 @@ export default function AuthorsRegistrationPage() {
                         <div className="mt-5 border border-blue-100 bg-blue-50 p-4">
                             <p className="text-sm text-blue-800">
                                 <span className="font-semibold">
-                                    Early-bird registration:
+                                    Early-bird registration ended:
                                 </span>{" "}
-                                ends 30 November, 2026.
+                                30 November, 2026.
                             </p>
                         </div>
                     </div>

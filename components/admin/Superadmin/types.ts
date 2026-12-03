@@ -5,9 +5,9 @@ import { FunctionReturnType } from "convex/server";
 export type PaperRow = {
     id: string;
     paperSource: "registration" | "call-for-papers";
-    registrationId: Id<"registrations">;
+    registrationId?: Id<"registrations">;
     submittedPaperId?: Id<"submittedPapers">;
-    registrationNumber: string;
+    registrationNumber?: string;
     author: string;
     email: string;
     title: string;

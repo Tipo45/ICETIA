@@ -327,29 +327,6 @@ export const sendTicketEmail = internalAction({
   },
 });
 
-export const validatePaperSubmissionSession = action({
-  args: {
-    sessionToken: v.string(),
-  },
-
-  handler: async (ctx, args): Promise<{ valid: boolean }> => {
-    if (!args.sessionToken) {
-      return { valid: false };
-    }
-
-    const sessionTokenHash = createHash("sha256")
-      .update(args.sessionToken)
-      .digest("hex");
-
-    const valid = await ctx.runQuery(
-      internal.registration.validatePaperSubmissionSession,
-      { sessionTokenHash }
-    );
-
-    return { valid };
-  },
-});
-
 export const sendTeamMemberInvitationEmail = internalAction({
   args: {
     name: v.string(),
@@ -358,6 +335,7 @@ export const sendTeamMemberInvitationEmail = internalAction({
       v.literal("editor"),
       v.literal("reviewer")
     ),
+    token: v.string(),
   },
 
   handler: async (ctx, args) => {
@@ -386,9 +364,11 @@ export const sendTeamMemberInvitationEmail = internalAction({
           html: args.role === "editor" ? editorInvite({
             name: args.name,
             role: roleName,
+            token: args.token,
           }) : reviewerInvite({
             name: args.name,
             role: roleName,
+            token: args.token,
           }),
         }),
       }
@@ -410,3 +390,25 @@ export const sendTeamMemberInvitationEmail = internalAction({
     };
   },
 });
+
+export async function generateInvitationToken() {
+  const randomBytes = new Uint8Array(32);
+  crypto.getRandomValues(randomBytes);
+
+  const token = Array.from(randomBytes)
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+
+  const hashBuffer = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(token)
+  );
+
+  const tokenHash = Array.from(
+    new Uint8Array(hashBuffer)
+  )
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+
+  return { token, tokenHash };
+}

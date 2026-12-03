@@ -53,6 +53,22 @@ const workshopTopics = [
   }
 ];
 
+const Topics = [
+  {
+    name: "Applied Mathematics and Scientific Computing",
+    href: "/conference/for-authors/call-for-workshop-papers/applied-mathematics-&-scientific-computing"
+  },
+  {
+    name: "AI Security and Privacy",
+    href: "/conference/for-authors/call-for-workshop-papers/ai-security-&-privacy"
+  },
+  {
+    name: "Data Analytics for Decision Making",
+    href: "/conference/for-authors/call-for-workshop-papers/data-analytics-for-decision-making"
+  }
+];
+
+
 const submissionRequirements = [
   "Original workshop papers presenting research, emerging ideas, practical solutions, case studies, or innovative applications.",
   "Submissions should clearly identify the problem, proposed approach, contribution, and relevance to the workshop theme.",
@@ -195,7 +211,7 @@ export default function WorkShop() {
             </div>
 
             <div className="mt-10 grid grid-cols-2 border-l border-t border-white/10 lg:grid-cols-3 xl:grid-cols-4">
-              {workshopTopics.map((topic, index) => (
+              {Topics.map((topic, index) => (
                 <div
                   key={topic.name}
                   className="group flex min-h-52 flex-col border-b border-r border-white/10 p-6 transition-colors duration-300 hover:bg-white/3 lg:p-7"

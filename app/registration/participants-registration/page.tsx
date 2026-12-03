@@ -288,7 +288,7 @@ export default function RegistrationSection() {
                 },
                 body: JSON.stringify({
                     email: formData.email,
-                    amount: (paymentValue - 5000) * 100,
+                    amount: (paymentValue) * 100,
                     // amount: 10 * 100,
                     registrationId,
                 })
@@ -441,24 +441,12 @@ export default function RegistrationSection() {
                             <div className="flex items-start gap-3">
                                 <LuCircleDollarSign className="mt-1 h-5 w-5 shrink-0 text-blue-400" />
 
-                                <div>
-                                    <p className="text-xs font-semibold uppercase tracking-[0.15em] text-blue-400">
-                                        Early Bird Registration
-                                    </p>
+                                <div className="mt-1 flex items-baseline gap-3">
 
-                                    <div className="mt-1 flex items-baseline gap-3">
-                                        <span className="text-2xl font-bold text-white">
-                                            ₦{(paymentValue - paymentValue * 0.125).toLocaleString()}
-                                        </span>
 
-                                        <span className="text-sm text-slate-500 line-through">
-                                            ₦{paymentValue.toLocaleString()}
-                                        </span>
-                                    </div>
-
-                                    <p className="mt-1 text-xs text-slate-400">
-                                        Early bird rate · Limited time
-                                    </p>
+                                    <span className="text-2xl font-bold text-white">
+                                        ₦{paymentValue.toLocaleString()}
+                                    </span>
                                 </div>
                             </div>
 
@@ -784,8 +772,7 @@ export default function RegistrationSection() {
                                             </div>
 
                                             <p className="text-2xl font-semibold text-slate-900">
-                                                ₦{(paymentValue - paymentValue * 0.125).toLocaleString()}{" "}
-                                                <span className="text-xs text-slate-400 line-through">{paymentValue.toLocaleString()}</span>
+                                                ₦ {paymentValue.toLocaleString()}
                                             </p>
                                         </div>
                                     </div>
@@ -842,9 +829,7 @@ export default function RegistrationSection() {
                                             </div>
 
                                             <p className="text-2xl font-semibold text-blue-600">
-                                                ₦{(paymentValue - paymentValue * 0.125).toLocaleString()}{" "}
-                                                <span className="text-xs text-slate-400 line-through">
-                                                    ₦ {paymentValue.toLocaleString()}</span>
+                                                ₦ {paymentValue.toLocaleString()}
                                             </p>
                                         </div>
                                     </div>
@@ -925,9 +910,7 @@ export default function RegistrationSection() {
                                 </p>
 
                                 <p className="mt-1 text-4xl font-semibold tracking-tight lg:text-5xl">
-                                    ₦{(paymentValue - paymentValue * 0.125).toLocaleString()} {" "}
-                                    <span className="text-md text-slate-400 line-through"> ₦
-                                        {paymentValue.toLocaleString()}</span>
+                                    ₦ {paymentValue.toLocaleString()}
                                 </p>
 
                                 <p className="animate-pulse text-blue-500 font-semibold">Early Bird Registration</p>

@@ -69,7 +69,9 @@ export const getAuditLogs = query({
 
     return await ctx.db
       .query("adminActivityLogs")
-      .withIndex("by_created_at")
+      .withIndex("by_actor", q => 
+        q.eq("adminId", userId)
+      )
       .order("desc")
       .collect();
   },
@@ -148,7 +150,7 @@ export const getEditorialPapers = query({
         return await Promise.all(
             papers.map(async (paper) => {
                 const registration = await ctx.db.get(
-                    paper.registrationId
+                    paper._id
                 );
 
                 const assignment = await ctx.db
@@ -185,7 +187,7 @@ export const getEditorialPapers = query({
                         : null,
 
                     authorName: registration
-                        ? `${registration.firstName} ${registration.lastName}`
+                        ? `${registration.fullName}`
                         : "Unknown author",
 
                     authorEmail: registration?.email ?? "",
@@ -336,22 +338,5 @@ export const updateReviewStatus = mutation({
 //         // );
 
 //         return { success: true };
-//     },
-// });
-
-// --------------------------------------------------
-// ACTIVITY LOG
-// --------------------------------------------------
-
-// export const getActivityLogs = query({
-//     args: {},
-
-//     handler: async (ctx, args) => {
-
-//         return await ctx.db
-//             .query("adminActivityLogs")
-//             .withIndex("by_created_at")
-//             .order("desc")
-//             .take(50);
 //     },
 // });

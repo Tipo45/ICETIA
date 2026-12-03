@@ -14,32 +14,34 @@ const requirements = [
     "Authors must complete the required payment before submitting the camera-ready version.",
 ];
 
+
 const registrationSteps = [
     {
         number: "01",
-        title: "Complete your registration",
+        title: "Complete the registration form",
         content:
-            "At least one author of the accepted paper must complete the conference registration and payment process before the camera-ready submission becomes available.",
+            "Fill in the conference registration form with your personal, institutional and paper details. During registration, you will be prompted to upload the camera-ready version of your accepted paper.",
     },
     {
         number: "02",
-        title: "Access the submission system",
+        title: "Upload your camera-ready paper",
         content:
-            "Log in to the ICETIA 2027 paper submission system using the account associated with your accepted paper.",
+            "Upload the final, revised version of your accepted paper in the designated upload section of the registration form. Ensure your paper follows the conference formatting and submission guidelines.",
     },
     {
         number: "03",
-        title: "Locate your accepted paper",
+        title: "Submit your registration and make payment",
         content:
-            "From your submission dashboard, locate the accepted paper for which you want to submit the camera-ready version.",
+            "Review your registration details and uploaded paper, proceed to complete the applicable conference registration payment then submit the registration form.",
     },
     {
         number: "04",
-        title: "Upload the camera-ready version",
+        title: "Receive your confirmation",
         content:
-            "Select the camera-ready submission option, upload the final version of your paper and any required supplementary files, then complete the submission process.",
+            "After successful registration and payment verification, you will receive a confirmation email with your registration details and further conference participation information.",
     },
 ];
+
 
 const cameraReadyFiles = [
     "A final PDF version of the accepted paper.",
@@ -308,15 +310,22 @@ export default function CameraReadyPapers() {
 
                                 <p className="mt-4 text-sm leading-7 text-slate-500">
                                     The official paper template, formatting
-                                    instructions and publication guidelines
-                                    will be made available here once finalized
-                                    by the conference organizers.
+                                    instructions and publication guidelines is given below:
                                 </p>
 
                                 <div className="mt-6">
                                     <span className="inline-flex border border-blue-500/20 bg-blue-500/5 px-4 py-2 text-xs font-medium text-blue-400">
-                                        Templates coming soon
+                                        <a href="/templates/EAI-Proceedings-LATEX-Template.zip"
+                                            target="_blank" rel="noopener noreferrer"
+                                            download="EAI-Proceedings-LATEX-Template.zip" className="text-white hover:underline">EAI-Proceedings-LATEX-Template(zip)</a>
+
                                     </span>
+                                    and
+                                    <span className="inline-flex border border-blue-500/20 bg-blue-500/5 px-4 py-2 text-xs font-medium text-blue-400">
+                                        <a href="/templates/EAI-Proceedings-DOCX-Template.docx"
+                                            target="_blank" rel="noopener noreferrer" className="text-white hover:underline">EAI-Proceedings-DOCX-Template</a>
+                                    </span>
+
                                 </div>
                             </div>
                         </div>

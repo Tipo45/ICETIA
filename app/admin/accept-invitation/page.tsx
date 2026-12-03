@@ -1,16 +1,21 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useAuthActions } from "@convex-dev/auth/react";
-import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { toast } from "sonner";
 import { LuEye, LuEyeOff, LuLoader, LuLockKeyhole, LuShieldCheck } from "react-icons/lu";
 
 
 export default function AcceptInvitationPage() {
+
+    const { isAuthenticated, isLoading: authLoading } = useConvexAuth();
+
+    const [pendingActivation, setPendingActivation] = useState(false);
+    const activationStarted = useRef(false);
     const searchParams = useSearchParams();
     const router = useRouter();
 
@@ -35,7 +40,6 @@ export default function AcceptInvitationPage() {
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const handleSignUp = async () => {
-
         if (!token || !invitation?.valid) {
             toast.error("This invitation is invalid or has expired.");
             return;
@@ -51,52 +55,92 @@ export default function AcceptInvitationPage() {
             return;
         }
 
+        if (!invitation.email) {
+            toast.error("Email is required.");
+            return;
+        }
+
         setIsSubmitting(true);
 
         try {
-
-            if (!invitation.email) {
-                throw new Error("Email is required.")
-            }
-            // Create the Convex Auth password account.
             const formData = new FormData();
 
             formData.set("email", invitation.email);
             formData.set("password", password);
             formData.set("flow", "signUp");
-            formData.set("invitationToken", token);
 
             await signIn("password", formData);
 
-        
-            const result = await acceptInvitation({ token });
+            // Wait for Convex authentication before activating.
+            setPendingActivation(true);
 
-            toast.success("Your account has been created successfully!");
-
-            if (result.role === "editor") {
-                router.replace(`/admin/editor/${result.userId}`);
-            } else {
-                router.replace(`/admin/reviewer/${result.userId}`);
-            }
-
-            router.refresh();
         } catch (err) {
             const rawMessage =
                 err instanceof Error ? err.message : "";
 
-            const errorMessage =
-                rawMessage.toLowerCase().includes("password") ||
-                    rawMessage.toLowerCase().includes("credential")
-                    ? "Invalid email or password."
-                    : "Unable to sign in. Please check your credentials and try again.";
+            toast.error(
+                rawMessage || "Unable to create your account. Please try again."
+            );
 
-            toast.error(errorMessage);
-
-        } finally {
             setIsSubmitting(false);
-
         }
     };
+
+    useEffect(() => {
+        if (
+            !pendingActivation ||
+            !isAuthenticated ||
+            authLoading ||
+            activationStarted.current
+        ) {
+            return;
+        }
+
+        activationStarted.current = true;
+
+        const activateAccount = async () => {
+            try {
+                if (!token) {
+                    throw new Error("Invitation token is missing.");
+                }
+
+                const result = await acceptInvitation({ token });
+
+                toast.success("Your account has been created successfully!");
+
+                if (result.role === "editor") {
+                    router.replace(`/admin/editor/${result.userId}`);
+                } else {
+                    router.replace(`/admin/reviewer/${result.userId}`);
+                }
+
+                router.refresh();
+
+            } catch (err) {
+                const message =
+                    err instanceof Error
+                        ? err.message
+                        : "Unable to activate your account.";
+
+                toast.error(message);
+                activationStarted.current = false;
+
+            } finally {
+                setPendingActivation(false);
+                setIsSubmitting(false);
+            }
+        };
+
+        void activateAccount();
+
+    }, [
+        pendingActivation,
+        isAuthenticated,
+        authLoading,
+        token,
+        acceptInvitation,
+        router,
+    ]);
 
     if (!token) {
         return (

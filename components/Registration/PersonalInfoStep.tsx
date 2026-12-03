@@ -95,13 +95,12 @@ export default function PersonalInfoStep({
             !formErrors[field] &&
             formData[field];
 
-        return `h-12 w-full border bg-white px-4 text-sm outline-none transition placeholder:text-slate-400 ${
-            hasError
+        return `h-12 w-full border bg-white px-4 text-sm outline-none transition placeholder:text-slate-400 ${hasError
                 ? "border-red-400 focus:border-red-500"
                 : isValid
-                ? "border-emerald-400 focus:border-emerald-500"
-                : "border-slate-200 focus:border-blue-600"
-        }`;
+                    ? "border-emerald-400 focus:border-emerald-500"
+                    : "border-slate-200 focus:border-blue-600"
+            }`;
     };
 
     return (
@@ -226,8 +225,7 @@ export default function PersonalInfoStep({
                         </p>
 
                         <p className="mt-2 text-2xl font-semibold tracking-tight">
-                            ₦{(paymentValue - paymentValue * 0.125).toLocaleString()} {" "}
-                           <span className=" text-slate-400 line-through"> ₦{paymentValue.toLocaleString()}</span>
+                            ₦{paymentValue.toLocaleString()}
                         </p>
 
                         <p className="mt-1 text-xs leading-5 text-slate-500">

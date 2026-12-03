@@ -9,7 +9,7 @@ import {
   IoIosInformationCircleOutline,
   IoMdBook,
 } from "react-icons/io";
-import { LuArrowUpRight, LuCoffee } from "react-icons/lu";
+import { LuArrowUpRight, LuCoffee, LuGlobe } from "react-icons/lu";
 import {
   MdOutlineDisplaySettings,
   MdOutlineRecordVoiceOver,
@@ -133,6 +133,34 @@ export default function RegistrationCategories() {
           </p>
         </div>
 
+        {/* International Participants Notice */}
+        <div className="mt-5 flex flex-col gap-4 border border-blue-200 bg-blue-50 px-5 py-5 lg:mt-6 lg:flex-row lg:items-center lg:justify-between lg:px-7">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600">
+              <LuGlobe className="h-5 w-5" />
+            </div>
+
+            <div>
+              <p className="text-sm font-bold text-blue-950 lg:text-base">
+                International Participants: Register Here
+              </p>
+
+              <p className="mt-1 text-xs leading-6 text-blue-800 lg:text-sm">
+                Participants joining ICETIA 2027 from outside Nigeria should use
+                our dedicated international registration portal.
+              </p>
+            </div>
+          </div>
+
+          <Link
+            href="/registration/international-participants-registration"
+            className="group inline-flex shrink-0 items-center justify-center gap-2 bg-blue-600 px-5 py-3 text-xs font-bold text-white transition-colors hover:bg-blue-700"
+          >
+            International Registration
+            <LuArrowUpRight className="h-4 w-4 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+          </Link>
+        </div>
+
         {/* Registration categories */}
         <div className="mt-12 lg:mt-14">
           <div className="flex flex-col gap-2 border-b border-slate-200 pb-5 lg:flex-row lg:items-end lg:justify-between">
@@ -181,12 +209,8 @@ export default function RegistrationCategories() {
 
                     <div className="mt-1 flex items-baseline gap-2">
                       <p className="text-2xl font-bold text-blue-600">
-                        {item.earlyBirdPrice}
-                      </p>
-
-                      <span className="text-xs text-slate-400 line-through">
                         {item.price}
-                      </span>
+                      </p>
                     </div>
 
                     <p className="mt-1 text-[10px] font-semibold uppercase tracking-widest text-emerald-600">

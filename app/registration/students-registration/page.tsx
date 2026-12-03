@@ -286,7 +286,7 @@ export default function RegistrationSection() {
     //             },
     //             body: JSON.stringify({
     //                 email: formData.email,
-    //                 amount: (paymentValue - 5000) * 100,
+    //                 amount: (paymentValue) * 100,
     //                 registrationId,
     //             })
     //         });
@@ -345,7 +345,7 @@ export default function RegistrationSection() {
                 },
                 body: JSON.stringify({
                     email: formData.email,
-                    amount: (paymentValue - 5000) * 100,
+                    amount: (paymentValue) * 100,
                     registrationId,
                 }),
             });
@@ -491,39 +491,26 @@ export default function RegistrationSection() {
 
                         <div className="mt-8 flex flex-wrap gap-x-8 gap-y-4 border-t border-white/10 pt-6 text-xs text-slate-300">
                             <div className="flex items-center gap-2">
-                                <LuCalendarDays className="text-blue-400" />
-                                <span>28–30 April, 2027</span>
+                                <LuCalendarDays className="text-blue-400 h-5 w-5 shrink-0" />
+                                <span className="text-lg tablet:text-xl font-bold">28–30 April, 2027</span>
                             </div>
 
                             <div className="flex items-start gap-3">
-                                <LuCircleDollarSign className="mt-1 h-5 w-5 shrink-0 text-blue-400" />
+                                <LuCircleDollarSign className="mt-2 h-5 w-5 shrink-0 text-blue-400" />
 
-                                <div>
-                                    <p className="text-xs font-semibold uppercase tracking-[0.15em] text-blue-400">
-                                        Early Bird Registration
-                                    </p>
+                                <div className="mt-1 flex items-baseline gap-3">
 
-                                    <div className="mt-1 flex items-baseline gap-3">
-                                        <span className="text-2xl font-bold text-white">
-                                            ₦{(paymentValue - 5000).toLocaleString()}
-                                        </span>
-
-                                        <span className="text-sm text-slate-500 line-through">
-                                            ₦{paymentValue.toLocaleString()}
-                                        </span>
-                                    </div>
-
-                                    <p className="mt-1 text-xs text-slate-400">
-                                        Early bird rate · Limited time
-                                    </p>
+                                    <span className="text-xl font-bold text-white">
+                                        ₦ {paymentValue.toLocaleString()}
+                                    </span>
                                 </div>
                             </div>
 
 
 
                             <div className="flex items-center gap-2">
-                                <LuGlobe className="text-blue-400" />
-                                <span>Federal University Otuoke</span>
+                                <LuGlobe className="text-blue-400 h-5 w-5 shrink-0 mt" />
+                                <span className="text-lg tablet:text-xl">Federal University Otuoke</span>
                             </div>
                         </div>
                     </div>
@@ -857,10 +844,7 @@ export default function RegistrationSection() {
                                                 </p>
                                             </div>
 
-                                            <p className="text-2xl font-semibold text-slate-900">
-                                                ₦{(paymentValue - 5000).toLocaleString()}{" "}
-                                                <span className="text-xs text-slate-400 line-through">{paymentValue.toLocaleString()}</span>
-                                            </p>
+                                            <p className="text-2xl font-semibold text-slate-900">₦ {paymentValue.toLocaleString()}</p>
                                         </div>
                                     </div>
 
@@ -920,9 +904,7 @@ export default function RegistrationSection() {
                                             </div>
 
                                             <p className="text-2xl font-semibold text-blue-600">
-                                                ₦{(paymentValue - 5000).toLocaleString()}{" "}
-                                                <span className="text-xs text-slate-400 line-through">
-                                                    ₦ {paymentValue.toLocaleString()}</span>
+                                                ₦{(paymentValue).toLocaleString()}{" "}
                                             </p>
                                         </div>
                                     </div>
@@ -1001,9 +983,7 @@ export default function RegistrationSection() {
                                 </p>
 
                                 <p className="mt-1 text-4xl font-semibold tracking-tight lg:text-5xl">
-                                    ₦{(paymentValue - 5000).toLocaleString()} {" "}
-                                    <span className="text-md text-slate-400 line-through"> ₦
-                                        {paymentValue.toLocaleString()}</span>
+                                    ₦{(paymentValue).toLocaleString()}
                                 </p>
                             </div>
 

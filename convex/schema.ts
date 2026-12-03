@@ -9,11 +9,11 @@ export default defineSchema({
         name: v.optional(v.string()),
         email: v.optional(v.string()),
         emailVerificationTime: v.optional(v.number()),
-        role: v.union(
+        role: v.optional(v.union(
             v.literal("super-admin"),
             v.literal("editor"),
             v.literal("reviewer")
-        ),
+        )),
         status: v.optional(v.union(
             v.literal("active"),
             v.literal("inactive")
@@ -129,7 +129,8 @@ export default defineSchema({
         .index("by_reference", ["reference"]),
 
     submittedPapers: defineTable({
-        registrationId: v.id("registrations"),
+        fullName: v.string(),
+        email: v.string(),
 
         paperTrack: v.string(),
 
@@ -146,18 +147,21 @@ export default defineSchema({
             v.literal("rejected"),
             v.literal("revision_required")
         ),
+        confirmationEmailSent: v.optional(v.boolean()),
 
     })
-        .index("by_registration_Id", ["registrationId"])
+        .index("by_email", ["email"])
+        .index("by_full_name", ["fullName"])
         .index("by_paper_track", ["paperTrack"])
         .index("by_status", ["status"])
-        .index("by_registration_and_track", [
-            "registrationId",
+        .index("by_email_and_track", [
+            "email",
             "paperTrack",
         ]),
 
     submittedWorkShopPapers: defineTable({
-        registrationId: v.id("registrations"),
+        fullName: v.string(),
+        email: v.string(),
 
         paperTrack: v.string(),
 
@@ -174,43 +178,23 @@ export default defineSchema({
             v.literal("rejected"),
             v.literal("revision_required")
         ),
-
+        confirmationEmailSent: v.optional(v.boolean()),
     })
-        .index("by_registration_Id", ["registrationId"])
+        .index("by_email", ["email"])
+        .index("by_full_name", ["fullName"])
         .index("by_paper_track", ["paperTrack"])
         .index("by_status", ["status"])
-        .index("by_registration_and_track", [
-            "registrationId",
+        .index("by_email_and_track", [
+            "email",
             "paperTrack",
         ]),
-
-    paperSubmissionOtps: defineTable({
-        registrationId: v.id("registrations"),
-        registrationNumber: v.string(),
-        email: v.string(),
-        otpHash: v.string(),
-        expiresAt: v.number(),
-        verified: v.boolean(),
-        attempts: v.number(),
-        createdAt: v.number(),
-    }).index("by_registration", ["registrationId"]),
-
-
-    paperSubmissionSessions: defineTable({
-        registrationId: v.id("registrations"),
-        sessionTokenHash: v.string(),
-        expiresAt: v.number(),
-        createdAt: v.number(),
-        used: v.boolean(),
-    }).index("by_registration", ["registrationId"])
-        .index("by_session_token_hash", ["sessionTokenHash"]),
 
     paperAssignments: defineTable({
         paperSource: v.union(
             v.literal("registration"),
             v.literal("call-for-papers")
         ),
-        registrationId: v.id("registrations"),
+        registrationId: v.optional(v.id("registrations")),
         submittedPaperId: v.optional(v.id("submittedPapers")),
         editorId: v.id("users"),
         reviewerIds: v.array(v.id("users")),

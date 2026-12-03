@@ -187,6 +187,14 @@ export default function SuperAdminPage() {
       : undefined,
   });
 
+  const submittedPapers = useQuery(
+    api.registration.getSubmittedPapers,
+    {
+        search: search || undefined,
+        paperTrack: selectedTrack || undefined,
+    }
+);
+
   const participantsList = participants ?? [];
 
   const totalPeople = participantsList.reduce(
@@ -216,47 +224,57 @@ export default function SuperAdminPage() {
   const papers = useMemo(() => {
     const result: PaperRow[] = [];
 
-    for (const participant of participantsList) {
-      if (
-        participant.registrationPaper?.paperTitle &&
-        participant.registrationPaper?.paperTrack
-      ) {
-        result.push({
-          id: `${participant._id}-registration`,
-          paperSource: "registration",
-          registrationId: participant._id,
-          submittedPaperId: undefined,
-          registrationNumber: participant.registrationNumber,
-          author: `${participant.firstName} ${participant.lastName}`,
-          email: participant.email,
-          title: participant.registrationPaper.paperTitle,
-          track: participant.registrationPaper.paperTrack,
-          url: participant.registrationPaper.paperUrl,
-          source: "Registration",
-          status: "submitted",
-        });
-      }
-
-      for (const paper of participant.submittedPapers ?? []) {
-        result.push({
-          id: paper._id,
-          paperSource: "call-for-papers",
-          registrationId: participant._id,
-          submittedPaperId: paper._id,
-          registrationNumber: participant.registrationNumber,
-          author: `${participant.firstName} ${participant.lastName}`,
-          email: participant.email,
-          title: paper.paperTitle,
-          track: paper.paperTrack,
-          url: paper.paperUrl,
-          source: "Call for Papers",
-          status: paper.status,
-        });
-      }
+    // 1. Registration papers
+    for (const participant of participants ?? []) {
+        if (
+            participant.registrationPaper?.paperTitle &&
+            participant.registrationPaper?.paperTrack
+        ) {
+            result.push({
+                id: `${participant._id}-registration`,
+                paperSource: "registration",
+                registrationId: participant._id,
+                submittedPaperId: undefined,
+                registrationNumber: participant.registrationNumber,
+                author: `${participant.firstName} ${participant.lastName}`,
+                email: participant.email,
+                title: participant.registrationPaper.paperTitle,
+                track: participant.registrationPaper.paperTrack,
+                url: participant.registrationPaper.paperUrl,
+                source: "Registration",
+                status: "submitted",
+            });
+        }
     }
 
-    return result;
-  }, [participantsList]);
+    // 2. All public Call for Papers submissions
+    for (const paper of submittedPapers ?? []) {
+        result.push({
+            id: paper._id,
+            paperSource: "call-for-papers",
+            registrationId: undefined,
+            submittedPaperId: paper._id,
+            registrationNumber: undefined,
+            author: paper.fullName,
+            email: paper.email,
+            title: paper.paperTitle,
+            track: paper.paperTrack,
+            url: paper.paperUrl,
+            source: "Call for Papers",
+            status: paper.status,
+        });
+    }
+
+    return result.sort((a, b) => {
+        // Newest first, using creation timestamps.
+        const getTime = (id: string) => {
+            const paper = submittedPapers?.find(p => p._id === id);
+            return paper?._creationTime ?? 0;
+        };
+
+        return getTime(b.id) - getTime(a.id);
+    });
+}, [participants, submittedPapers]);
 
   const unassignedPapers = papers.filter((paper) => {
     return !assignments.some((assignment) => {
@@ -292,7 +310,7 @@ export default function SuperAdminPage() {
     const matchesSearch =
       paper.title.toLowerCase().includes(paperSearch.toLowerCase()) ||
       paper.author.toLowerCase().includes(paperSearch.toLowerCase()) ||
-      paper.registrationNumber.toLowerCase().includes(paperSearch.toLowerCase());
+      (paper.registrationNumber ?? "" ).toLowerCase().includes(paperSearch.toLowerCase());
 
     const matchesStatus =
       paperStatusFilter === "all" || paper.status === paperStatusFilter;
@@ -327,7 +345,6 @@ export default function SuperAdminPage() {
     setMemberRole(role);
     setTeamDialogOpen(true);
   };
-
 
   const getPaper = (id: string) => papers.find((paper) => paper.id === id);
 

@@ -21,7 +21,6 @@ async function hashToken(token: string): Promise<string> {
     .join("");
 }
 
-// Generate a cryptographically random invitation token.
 function generateToken(): string {
   const bytes = new Uint8Array(32);
   crypto.getRandomValues(bytes);
@@ -52,10 +51,6 @@ async function requireSuperAdmin(ctx: any) {
 
   return user;
 }
-
-/* -------------------------------------------
-   1. CREATE ADMIN INVITATION
--------------------------------------------- */
 
 export const createAdminInvitation = mutation({
   args: {
@@ -135,11 +130,6 @@ export const createAdminInvitation = mutation({
   },
 });
 
-
-/* -------------------------------------------
-   2. GET / VALIDATE INVITATION
--------------------------------------------- */
-
 export const getInvitation = query({
   args: {
     token: v.string(),
@@ -150,6 +140,7 @@ export const getInvitation = query({
       return { valid: false };
     }
 
+    const token =generateToken();
     const tokenHash = await hashToken(args.token);
 
     const invitation = await ctx.db
@@ -177,12 +168,6 @@ export const getInvitation = query({
   },
 });
 
-
-/* -------------------------------------------
-   INTERNAL INVITATION VALIDATION
-   Used by the Password provider.
--------------------------------------------- */
-
 export const getInvitationForPasswordSignup = internalQuery({
   args: {
     token: v.string(),
@@ -190,6 +175,7 @@ export const getInvitationForPasswordSignup = internalQuery({
   },
 
   handler: async (ctx, args) => {
+    const token = generateToken();
     const tokenHash = await hashToken(args.token);
 
     const invitation = await ctx.db
@@ -215,11 +201,6 @@ export const getInvitationForPasswordSignup = internalQuery({
     };
   },
 });
-
-
-/* -------------------------------------------
-   3. ACCEPT INVITATION
--------------------------------------------- */
 
 export const acceptInvitation = mutation({
   args: {
@@ -263,33 +244,30 @@ export const acceptInvitation = mutation({
     }
 
     const email = user.email.trim().toLowerCase();
+    const invitedEmail = invitation.email.trim().toLowerCase();
 
-    if (email !== invitation.email) {
+    if (email !== invitedEmail) {
       throw new ConvexError(
         "This invitation belongs to a different email address."
       );
     }
 
-    // Confirm the role was assigned during Password sign-up.
-    if (
-      user.role !== invitation.role ||
-      user.status !== "active"
-    ) {
+    // Prevent an already-active account from claiming another role.
+    if (user.status === "active") {
       throw new ConvexError(
-        "Your account does not match the invited role."
+        "This account has already been activated."
       );
     }
 
-    await ctx.db.patch(invitation._id, {
-      used: true,
-    });
-
-    // Ensure the profile has the invited details.
     await ctx.db.patch(userId, {
       name: invitation.name,
-      email: invitation.email,
+      email: invitedEmail,
       role: invitation.role,
       status: "active",
+    });
+
+    await ctx.db.patch(invitation._id, {
+      used: true,
     });
 
     return {

@@ -22,8 +22,8 @@ export const {
 
             const allowedRoles = [
                 "super-admin",
-                "editors",
-                "reviewers"
+                "editor",
+                "reviewer"
             ];
 
             if (!user.role || !allowedRoles.includes(user.role)) {

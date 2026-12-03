@@ -100,6 +100,8 @@ export interface RegistrationFormTouched {
 }
 
 export interface SubmissionOfPapers {
+    email: string,
+    fullName: string,
     paperTrack: string;
     paperTitle: string;
     abstract: string;

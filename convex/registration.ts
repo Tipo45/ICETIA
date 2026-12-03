@@ -1,9 +1,9 @@
 import { v } from "convex/values";
-import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
+import { internalAction, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { ConvexError } from "convex/values";
 import { Resend } from "@convex-dev/resend";
 import { components, internal } from "./_generated/api";
-import { registrationConfirmationEmail, reminderEmail, ticketEmail, verifyId } from "./emailTemplate";
+import { registrationConfirmationEmail, reminderEmail, submissionSuccessEmail, ticketEmail } from "./emailTemplate";
 import { Doc, Id } from "./_generated/dataModel";
 import { Email } from "@convex-dev/auth/providers/Email";
 import { Resend as ResendAPI } from "resend";
@@ -13,6 +13,7 @@ import {
 } from "@oslojs/crypto/random";
 import { verifyAdminEmail } from "./emailTemplate";
 import { logActivity } from "./editorial";
+import { generateInvitationToken } from "./paperSubmission";
 
 
 export const resend: Resend = new Resend(components.resend, {
@@ -76,7 +77,7 @@ export const registerAuthor = mutation({
 
 
 
-        const amount = 35000;
+        const amount = 40000;
 
 
         const existing = await ctx.db
@@ -143,7 +144,7 @@ export const registerParticipant = mutation({
             .toUpperCase()}`;
 
         // const amount = 10;
-        const amount = 35000;
+        const amount = 40000;
 
         const existing = await ctx.db
             .query("registrations")
@@ -198,7 +199,7 @@ export const registerStudent = mutation({
             .slice(0, 8)
             .toUpperCase()}`;
 
-        const amount = 25000;
+        const amount = 30000;
 
         const existing = await ctx.db
             .query("registrations")
@@ -340,6 +341,82 @@ export const getRegistrationForEmail = internalQuery({
     },
 });
 
+export const getSubmittedPapers = query({
+    args: {
+        search: v.optional(v.string()),
+        paperTrack: v.optional(v.string()),
+        status: v.optional(
+            v.union(
+                v.literal("submitted"),
+                v.literal("under_review"),
+                v.literal("accepted"),
+                v.literal("rejected"),
+                v.literal("revision_required")
+            )
+        ),
+    },
+
+    handler: async (ctx, args) => {
+        // Authenticate super-admin
+        const identity = await ctx.auth.getUserIdentity();
+
+        if (!identity) {
+            throw new ConvexError("You must be logged in.");
+        }
+
+        const userId = identity.subject.split("|")[0] as Id<"users">;
+        const currentUser = await ctx.db.get(userId);
+
+        if (!currentUser || currentUser.role !== "super-admin") {
+            throw new ConvexError(
+                "Only super-admins can view submitted papers."
+            );
+        }
+
+        let papers = await ctx.db
+            .query("submittedPapers")
+            .collect();
+
+        // Search by name, email or title
+        if (args.search) {
+            const search = args.search.toLowerCase().trim();
+
+            papers = papers.filter(paper =>
+                paper.fullName.toLowerCase().includes(search) ||
+                paper.email.toLowerCase().includes(search) ||
+                paper.paperTitle.toLowerCase().includes(search)
+            );
+        }
+
+        // Filter by track
+        if (args.paperTrack) {
+            papers = papers.filter(
+                paper => paper.paperTrack === args.paperTrack
+            );
+        }
+
+        // Filter by status
+        if (args.status) {
+            papers = papers.filter(
+                paper => paper.status === args.status
+            );
+        }
+
+        return Promise.all(
+            papers
+                .sort((a, b) => b._creationTime - a._creationTime)
+                .slice(0, 10)
+                .map(async (paper) => ({
+                    ...paper,
+
+                    paperUrl: paper.paperFileId
+                        ? await ctx.storage.getUrl(paper.paperFileId)
+                        : null,
+                }))
+        );
+    },
+});
+
 export const getParticipants = query({
     args: {
         search: v.optional(v.string()),
@@ -361,8 +438,12 @@ export const getParticipants = query({
             .collect();
 
         participants = participants.filter(
-            p => p.paymentStatus !== "pending"
+            p => p.category === "author" || p.paymentStatus !== "pending"
         );
+
+        // participants = participants.filter(
+        //     p => p.paymentStatus !== "pending"
+        // );
 
         if (args.search) {
             const search = args.search.toLowerCase();
@@ -419,8 +500,8 @@ export const getParticipants = query({
                     // Get papers belonging to this participant
                     const papers = await ctx.db
                         .query("submittedPapers")
-                        .withIndex("by_registration_Id", q =>
-                            q.eq("registrationId", participant._id)
+                        .withIndex("by_email", q =>
+                            q.eq("email", participant.email)
                         )
                         .collect();
 
@@ -482,8 +563,8 @@ export const deleteParticipant = mutation({
 
         const papers = await ctx.db
             .query("submittedPapers")
-            .withIndex("by_registration_Id", q =>
-                q.eq("registrationId", args.registrationId)
+            .withIndex("by_email", q =>
+                q.eq("email", registration.email)
             )
             .collect();
 
@@ -581,63 +662,24 @@ export const sendReminder = mutation({
 
 export const submitPaper = mutation({
     args: {
-        registrationNumber: v.string(),
+        email: v.string(),
+        fullName: v.string(),
         paperTrack: v.string(),
         paperTitle: v.string(),
         abstract: v.string(),
         paperFileId: v.id("_storage"),
-        sessionToken: v.string(),
     },
 
     handler: async (ctx, args) => {
 
-        // 1. Check whether the registration exists
-        const registration = await ctx.db.query("registrations")
-            .withIndex("by_registration_number", (q) =>
-                q.eq("registrationNumber", args.registrationNumber)
-            ).unique();
-
-        if (!registration) {
-            throw new ConvexError(
-                "Invalid registration Number. Please check your registration details."
-            );
-        }
-
-        const registrationId = registration._id;
-
-        const session = await ctx.db
-            .query("paperSubmissionSessions")
-            .withIndex("by_registration", (q) =>
-                q.eq("registrationId", registrationId)
-            )
-            .unique();
-
-        if (!session || session.expiresAt === Date.now() || session.used === true) {
-            throw new ConvexError(
-                "Your verification session has expired. Please verify your registration again."
-            );
-        }
-
-        // 2. Check whether the registrant is an author
-        if (registration.category !== "author") {
-            throw new ConvexError(
-                "Only registered authors can submit papers."
-            );
-        }
-
-        // 3. Check whether payment has been confirmed
-        if (registration.paymentStatus !== "paid") {
-            throw new ConvexError(
-                "Your registration payment has not been confirmed. Please complete payment before submitting a paper."
-            );
-        }
+        const email = args.email.trim().toLowerCase();
 
         // 4. Prevent multiple papers under the same track
         const existingPaper = await ctx.db
             .query("submittedPapers")
-            .withIndex("by_registration_and_track", (q) =>
+            .withIndex("by_email_and_track", (q) =>
                 q
-                    .eq("registrationId", registrationId)
+                    .eq("email", args.email)
                     .eq("paperTrack", args.paperTrack)
             )
             .first();
@@ -650,17 +692,26 @@ export const submitPaper = mutation({
 
         // 5. Save the paper
         const paperId = await ctx.db.insert("submittedPapers", {
-            registrationId,
+            email,
+            fullName: args.fullName,
             paperTrack: args.paperTrack,
             paperTitle: args.paperTitle,
             abstract: args.abstract,
             paperFileId: args.paperFileId,
-            status: "under_review",
+            status: "submitted",
+            confirmationEmailSent: false,
         });
 
-        await ctx.db.patch(session._id, {
-            used: true,
-        });
+
+
+        // Mark confirmation email as sent/queued
+        await ctx.scheduler.runAfter(
+            0,
+            internal.paperSubmission.sendSubmissionSuccessEmail,
+            {
+                submissionId: paperId,
+            }
+        );
 
         return {
             success: true,
@@ -670,65 +721,147 @@ export const submitPaper = mutation({
     },
 });
 
+export const deleteSubmittedPaper = mutation({
+    args: {
+        paperId: v.id("submittedPapers"),
+    },
+
+    handler: async (ctx, args) => {
+        // Verify admin authorization
+        const identity = await ctx.auth.getUserIdentity();
+
+        if (!identity) {
+            throw new ConvexError("You must be logged in.");
+        }
+
+        const userId = identity.subject.split("|")[0] as Id<"users">;
+        const currentUser = await ctx.db.get(userId);
+
+        if (!currentUser || currentUser.role !== "super-admin") {
+            throw new ConvexError("Only super-admins can delete papers.");
+        }
+
+        const paper = await ctx.db.get(args.paperId);
+
+        if (!paper) {
+            throw new ConvexError("Paper submission not found.");
+        }
+
+        // Delete uploaded PDF
+        if (paper.paperFileId) {
+            await ctx.storage.delete(paper.paperFileId);
+        }
+
+        // Delete associated assignments
+        const assignments = await ctx.db
+            .query("paperAssignments")
+            .withIndex("by_submitted_paper", q =>
+                q.eq("submittedPaperId", args.paperId)
+            )
+            .collect();
+
+        for (const assignment of assignments) {
+            await ctx.db.delete(assignment._id);
+        }
+
+        await logActivity(ctx, {
+            adminId: userId,
+            actorName: currentUser.name ?? "Unknown user",
+            actorEmail: currentUser.email,
+            actorRole: currentUser.role,
+            action: "paper_deleted",
+            category: "paper",
+            description: `Deleted the paper submission titled "${paper.paperTitle}" submitted by ${paper.fullName} (${paper.email}).`,
+            entityId: String(paper._id),
+            entityType: "paper",
+            metadata: {
+                paperTitle: paper.paperTitle,
+                paperAuthor: paper.fullName,
+                paperEmail: paper.email,
+                paperTrack: paper.paperTrack,
+                deletedAssignmentsCount: assignments.length,
+            },
+        }
+        )
+
+        // Delete paper record
+        await ctx.db.delete(args.paperId);
+
+        return {
+            success: true,
+            message: "Paper deleted successfully.",
+        };
+    },
+});
+
+export const updateSubmission = mutation({
+    args: {
+        paperId: v.id("submittedPapers"),
+        fullName: v.string(),
+        email: v.string(),
+        paperTitle: v.string(),
+        abstract: v.string(),
+        paperFileId: v.id("_storage"),
+    },
+
+    handler: async (ctx, args) => {
+        const paper = await ctx.db.get(args.paperId);
+
+        if (!paper) {
+            throw new ConvexError("Paper submission not found.");
+        }
+
+        // Ensure the email matches the original submission
+        if (
+            paper.email.toLowerCase() !==
+            args.email.trim().toLowerCase()
+        ) {
+            throw new ConvexError(
+                "You are not authorized to update this submission."
+            );
+        }
+
+        // Only allow updates when a revision has been requested
+        if (paper.status !== "revision_required") {
+            throw new ConvexError(
+                "This paper is not currently eligible for revision."
+            );
+        }
+
+        await ctx.db.patch(args.paperId, {
+            fullName: args.fullName,
+            paperTitle: args.paperTitle,
+            abstract: args.abstract,
+            paperFileId: args.paperFileId,
+            status: "submitted",
+        });
+
+        return {
+            success: true,
+            paperId: args.paperId,
+            message: "Your revised paper has been submitted successfully.",
+        };
+    },
+});
+
 export const submitWorkshopPaper = mutation({
     args: {
-        registrationNumber: v.string(),
+        email: v.string(),
+        fullName: v.string(),
         paperTrack: v.string(),
         paperTitle: v.string(),
         abstract: v.string(),
         paperFileId: v.id("_storage"),
-        sessionToken: v.string(),
     },
 
     handler: async (ctx, args) => {
 
-        // 1. Check whether the registration exists
-        const registration = await ctx.db.query("registrations")
-            .withIndex("by_registration_number", (q) =>
-                q.eq("registrationNumber", args.registrationNumber)
-            ).unique();
-
-        if (!registration) {
-            throw new ConvexError(
-                "Invalid registration Number. Please check your registration details."
-            );
-        }
-
-        const registrationId = registration._id;
-
-        const session = await ctx.db
-            .query("paperSubmissionSessions")
-            .withIndex("by_registration", (q) =>
-                q.eq("registrationId", registrationId)
-            )
-            .unique();
-
-        if (!session || session.expiresAt === Date.now() || session.used === true) {
-            throw new ConvexError(
-                "Your verification session has expired. Please verify your registration again."
-            );
-        }
-
-        // 2. Check whether the registrant is an author
-        if (registration.category !== "author") {
-            throw new ConvexError(
-                "Only registered authors can submit papers."
-            );
-        }
-
-        // 3. Check whether payment has been confirmed
-        if (registration.paymentStatus !== "paid") {
-            throw new ConvexError(
-                "Your registration payment has not been confirmed. Please complete payment before submitting a paper."
-            );
-        }
-
         // 4. Prevent multiple papers under the same track
         const existingPaper = await ctx.db
             .query("submittedWorkShopPapers")
-            .withIndex("by_registration_and_track", (q) =>
+            .withIndex("by_email_and_track", (q) =>
                 q
-                    .eq("registrationId", registrationId)
+                    .eq("email", args.email)
                     .eq("paperTrack", args.paperTrack)
             )
             .first();
@@ -741,7 +874,8 @@ export const submitWorkshopPaper = mutation({
 
         // 5. Save the paper
         const paperId = await ctx.db.insert("submittedWorkShopPapers", {
-            registrationId,
+            email: args.email,
+            fullName: args.fullName,
             paperTrack: args.paperTrack,
             paperTitle: args.paperTitle,
             abstract: args.abstract,
@@ -749,14 +883,60 @@ export const submitWorkshopPaper = mutation({
             status: "under_review",
         });
 
-        await ctx.db.patch(session._id, {
-            used: true,
-        });
-
         return {
             success: true,
             paperId,
             message: "Your paper has been submitted successfully.",
+        };
+    },
+});
+
+export const updateWorkshopPaperSubmission = mutation({
+    args: {
+        paperId: v.id("submittedWorkShopPapers"),
+        fullName: v.string(),
+        email: v.string(),
+        paperTitle: v.string(),
+        abstract: v.string(),
+        paperFileId: v.id("_storage"),
+    },
+
+    handler: async (ctx, args) => {
+        const paper = await ctx.db.get(args.paperId);
+
+        if (!paper) {
+            throw new ConvexError("Paper submission not found.");
+        }
+
+        // Ensure the email matches the original submission
+        if (
+            paper.email.toLowerCase() !==
+            args.email.trim().toLowerCase()
+        ) {
+            throw new ConvexError(
+                "You are not authorized to update this submission."
+            );
+        }
+
+        // Only allow updates when a revision has been requested
+        if (paper.status !== "revision_required") {
+            throw new ConvexError(
+                "This paper is not currently eligible for revision."
+            );
+        }
+
+        await ctx.db.patch(args.paperId, {
+            fullName: args.fullName,
+            paperTitle: args.paperTitle,
+            abstract: args.abstract,
+            paperFileId: args.paperFileId,
+            status: "submitted",
+        });
+
+        return {
+            success: true,
+            paperId: args.paperId,
+            message: "Your revised paper has been submitted successfully.",
         };
     },
 });
@@ -793,189 +973,6 @@ export const getEligibleRegistration = internalQuery({
             category: registration.category,
             paymentStatus: registration.paymentStatus,
         };
-    },
-});
-
-export const verifyAndCreatePaperSubmissionSession = internalMutation({
-    args: {
-        registrationNumber: v.string(),
-        otpHash: v.string(),
-        sessionTokenHash: v.string(),
-        sessionExpiresAt: v.number(),
-        used: v.boolean(),
-    },
-
-    handler: async (ctx, args) => {
-        const registration = await ctx.db
-            .query("registrations")
-            .withIndex("by_registration_number", (q) =>
-                q.eq("registrationNumber", args.registrationNumber)
-            )
-            .unique();
-
-        if (
-            !registration ||
-            registration.category !== "author" ||
-            registration.paymentStatus !== "paid"
-        ) {
-            return {
-                success: false,
-                message: "Registration is not eligible for paper submission.",
-            };
-        }
-
-        const otpRecord = await ctx.db
-            .query("paperSubmissionOtps")
-            .withIndex("by_registration", (q) =>
-                q.eq("registrationId", registration._id)
-            )
-            .first();
-
-        if (!otpRecord || otpRecord.verified) {
-            return {
-                success: false,
-                message: "No valid pending OTP found. Please request a new code.",
-            };
-        }
-
-        if (otpRecord.expiresAt <= Date.now()) {
-            await ctx.db.delete(otpRecord._id);
-
-            return {
-                success: false,
-                message: "Your OTP has expired. Please request a new code.",
-            };
-        }
-
-        if (otpRecord.attempts >= 5) {
-            await ctx.db.delete(otpRecord._id);
-
-            return {
-                success: false,
-                message: "Too many incorrect attempts. Please request a new code.",
-            };
-        }
-
-        if (otpRecord.otpHash !== args.otpHash) {
-            const attempts = otpRecord.attempts + 1;
-
-            await ctx.db.patch(otpRecord._id, { attempts });
-
-            return {
-                success: false,
-                message:
-                    attempts >= 5
-                        ? "Too many incorrect attempts. Please request a new code."
-                        : `Incorrect OTP. ${5 - attempts} attempt(s) remaining.`,
-            };
-        }
-
-        // OTP is correct. Mark it as used.
-        await ctx.db.patch(otpRecord._id, { verified: true });
-
-        await ctx.db.insert("paperSubmissionSessions", {
-            registrationId: registration._id,
-            sessionTokenHash: args.sessionTokenHash,
-            expiresAt: args.sessionExpiresAt,
-            createdAt: Date.now(),
-            used: false,
-        });
-
-        return { success: true };
-    },
-});
-
-export const storePaperSubmissionOtp = internalMutation({
-    args: {
-        registrationId: v.id("registrations"),
-        registrationNumber: v.string(),
-        email: v.string(),
-        otpHash: v.string(),
-        expiresAt: v.number(),
-    },
-
-    handler: async (ctx, args) => {
-        const registration = await ctx.db.get(args.registrationId);
-
-        if (
-            !registration ||
-            registration.registrationNumber !== args.registrationNumber ||
-            registration.category !== "author" ||
-            registration.paymentStatus !== "paid"
-        ) {
-            throw new Error("Registration is not eligible for paper submission.");
-        }
-
-        // Invalidate existing OTPs for this registration.
-        const existingOtps = await ctx.db
-            .query("paperSubmissionOtps")
-            .withIndex("by_registration", (q) =>
-                q.eq("registrationId", args.registrationId)
-            )
-            .collect();
-
-        for (const otp of existingOtps) {
-            await ctx.db.delete(otp._id);
-        }
-
-        await ctx.db.insert("paperSubmissionOtps", {
-            registrationId: args.registrationId,
-            registrationNumber: args.registrationNumber,
-            email: args.email,
-            otpHash: args.otpHash,
-            expiresAt: args.expiresAt,
-            verified: false,
-            attempts: 0,
-            createdAt: Date.now(),
-        });
-    },
-});
-
-export const clearPaperSubmissionOtps = internalMutation({
-    args: {
-        registrationId: v.id("registrations"),
-    },
-
-    handler: async (ctx, args) => {
-        const existingOtps = await ctx.db
-            .query("paperSubmissionOtps")
-            .withIndex("by_registration", (q) =>
-                q.eq("registrationId", args.registrationId)
-            )
-            .collect();
-
-        for (const otp of existingOtps) {
-            if (!otp.verified) {
-                await ctx.db.delete(otp._id);
-            }
-        }
-    },
-});
-
-export const validatePaperSubmissionSession = internalQuery({
-    args: {
-        sessionTokenHash: v.string(),
-    },
-
-    handler: async (ctx, args) => {
-        const session = await ctx.db
-            .query("paperSubmissionSessions")
-            .withIndex("by_session_token_hash", (q) =>
-                q.eq("sessionTokenHash", args.sessionTokenHash)
-            )
-            .unique();
-
-        if (!session || session.expiresAt <= Date.now()) {
-            return false;
-        }
-
-        const registration = await ctx.db.get(session.registrationId);
-
-        return Boolean(
-            registration &&
-            registration.category === "author" &&
-            registration.paymentStatus === "paid"
-        );
     },
 });
 
@@ -1066,8 +1063,9 @@ export const handleSaveMember = mutation({
         role: v.union(
             v.literal("editor"),
             v.literal("reviewer")
-        )
+        ),
     },
+
     handler: async (ctx, args) => {
         const identity = await ctx.auth.getUserIdentity();
 
@@ -1076,18 +1074,18 @@ export const handleSaveMember = mutation({
         }
 
         const userId = identity.subject.split("|")[0] as Id<"users">;
-
         const currentUser = await ctx.db.get(userId);
 
-
-        if (!currentUser || currentUser.role !== "super-admin") {
+        if (
+            !currentUser ||
+            currentUser.role !== "super-admin"
+        ) {
             throw new ConvexError(
-                "Only super-admins can create team members."
+                "Only active super-admins can create team members."
             );
         }
 
-        // Normalize email
-        const email = args.email
+        const email = args.email?.trim().toLowerCase();
 
         if (!email) {
             throw new ConvexError("Email address is required.");
@@ -1103,11 +1101,30 @@ export const handleSaveMember = mutation({
                 "A user with this email address already exists."
             );
         }
+
+        // Generate secure invitation token.
+        const { token, tokenHash } = await generateInvitationToken();
+
+        const expiresAt = Date.now() + 24 * 60 * 60 * 1000;
+
+        // Create inactive team member.
         const memberId = await ctx.db.insert("users", {
             name: args.name,
             email,
             role: args.role,
-            status: "inactive"
+            status: "inactive",
+        });
+
+        // Save invitation.
+        await ctx.db.insert("adminInvitations", {
+            name: args.name ?? "",
+            email,
+            role: args.role,
+            tokenHash,
+            expiresAt,
+            used: false,
+            createdAt: Date.now(),
+            createdBy: userId,
         });
 
         await logActivity(ctx, {
@@ -1115,35 +1132,34 @@ export const handleSaveMember = mutation({
             actorName: currentUser.name ?? "Unknown user",
             actorEmail: currentUser.email,
             actorRole: currentUser.role,
-
             action: "team_member_created",
             category: "team",
-
-            description: `Invited ${args.name} for ${args.role}.`,
-
+            description: `Invited ${args.name ?? email} for ${args.role}.`,
             entityId: String(memberId),
             entityType: "user",
-
             metadata: {
                 memberName: args.name,
-                memberEmail: args.email,
+                memberEmail: email,
                 memberRole: args.role,
             },
         });
 
+        // Send invitation email.
         await ctx.scheduler.runAfter(
             0,
-            internal.verify.sendTeamMemberInvitationEmail, {
+            internal.verify.sendTeamMemberInvitationEmail,
+            {
                 name: args.name ?? "",
                 email,
                 role: args.role,
+                token,
             }
         );
 
         return {
             success: true,
             memberId,
-            message: `${args.role === "editor" ? "Editor" : "Reviewer"} created successfully.`,
+            message: `${args.role === "editor" ? "Editor" : "Reviewer"} invited successfully.`,
         };
     },
 });
@@ -1409,7 +1425,7 @@ export const handleSaveAssignment = mutation({
             v.literal("registration"),
             v.literal("call-for-papers")
         ),
-        registrationId: v.id("registrations"),
+        registrationId: v.optional(v.id("registrations")),
         submittedPaperId: v.optional(v.id("submittedPapers")),
         editorId: v.id("users"),
         reviewerIds: v.array(v.id("users")),
@@ -1442,29 +1458,27 @@ export const handleSaveAssignment = mutation({
         }
 
         // Validate registration
-        const registration = await ctx.db.get(args.registrationId);
-
-        if (!registration) {
-            throw new ConvexError("Registration not found.");
-        }
-        const track = registration.paperTrack;
-        const title = registration.paperTitle
+        let title: string;
+        let track: string;
         // Validate paper according to its source
         if (args.paperSource === "registration") {
-            if (args.submittedPaperId !== undefined) {
-                throw new ConvexError(
-                    "A registration-level paper cannot have a submitted paper ID."
-                );
+            if (!args.registrationId || args.submittedPaperId) {
+                throw new ConvexError("Invalid registration paper reference.");
             }
+            const registration = await ctx.db.get(args.registrationId);
 
             if (
+                !registration ||
                 !registration.paperTitle ||
                 !registration.paperTrack
             ) {
                 throw new ConvexError("Registration paper not found.");
             }
+            title = registration.paperTitle;
+            track = registration.paperTrack;
+
         } else {
-            if (!args.submittedPaperId) {
+            if (!args.submittedPaperId || args.registrationId) {
                 throw new ConvexError("Submitted paper ID is required.");
             }
 
@@ -1472,12 +1486,11 @@ export const handleSaveAssignment = mutation({
                 args.submittedPaperId
             );
 
-            if (
-                !submittedPaper ||
-                submittedPaper.registrationId !== args.registrationId
-            ) {
+            if (!submittedPaper) {
                 throw new ConvexError("Submitted paper not found.");
             }
+            title = submittedPaper.paperTitle;
+            track = submittedPaper.paperTrack;
         }
 
         // Validate editor
@@ -1593,7 +1606,7 @@ export const handleSaveAssignment = mutation({
             action: "paper_assignment_created",
             category: "assignment",
 
-            description: `Created an editorial assignment for "${track}" and assigned it to ${editor.name}.`,
+            description: `Created an editorial assignment for "${title}" and assigned it to ${editor.name}.`,
 
             entityId: String(assignmentId),
             entityType: "paperAssignment",
@@ -1623,7 +1636,7 @@ export const updateAssignment = mutation({
             v.literal("registration"),
             v.literal("call-for-papers")
         ),
-        registrationId: v.id("registrations"),
+        registrationId: v.optional(v.id("registrations")),
         submittedPaperId: v.optional(v.id("submittedPapers")),
         editorId: v.id("users"),
         reviewerIds: v.optional(v.array(v.id("users"))),
@@ -1661,45 +1674,45 @@ export const updateAssignment = mutation({
             throw new ConvexError("Assignment not found.");
         }
 
-        // Validate registration
-        const registration = await ctx.db.get(args.registrationId);
 
-        if (!registration) {
-            throw new ConvexError("Registration not found.");
-        }
-
-        const title = registration.paperTitle;
-        const track = registration.paperTrack;
+        let title: string;
+        let track: string;
 
         // Validate paper according to source
         if (args.paperSource === "registration") {
-            if (args.submittedPaperId !== undefined) {
-                throw new ConvexError(
-                    "Invalid registration paper reference."
-                );
+            if (!args.registrationId || args.submittedPaperId) {
+                throw new ConvexError("Invalid registration paper reference.");
             }
 
+            const registration = await ctx.db.get(args.registrationId);
+
             if (
+                !registration ||
                 !registration.paperTitle ||
                 !registration.paperTrack
             ) {
                 throw new ConvexError("Registration paper not found.");
             }
+
+            title = registration.paperTitle;
+            track = registration.paperTrack;
+
         } else {
-            if (!args.submittedPaperId) {
-                throw new ConvexError("Submitted paper ID is required.");
+            if (!args.submittedPaperId || args.registrationId) {
+                throw new ConvexError("Invalid submitted paper reference.");
             }
 
             const submittedPaper = await ctx.db.get(
                 args.submittedPaperId
             );
 
-            if (
-                !submittedPaper ||
-                submittedPaper.registrationId !== args.registrationId
-            ) {
+            if (!submittedPaper) {
                 throw new ConvexError("Submitted paper not found.");
             }
+
+            title = submittedPaper.paperTitle;
+            track = submittedPaper.paperTrack;
+
         }
 
         // Validate editor
@@ -1857,46 +1870,71 @@ export const viewAssignments = query({
         const results = await Promise.all(
             assignments.sort((a, b) => b._creationTime - a._creationTime)
                 .slice(0, 5).map(async (assignment) => {
-                    // Get registration
-                    const registration = await ctx.db.get(
-                        assignment.registrationId
-                    );
 
-                    if (!registration) {
-                        throw new ConvexError("Cannot find registration");
-                    }
-
-                    // Resolve paper according to its source
+                    let registration = null;
                     let paper = null;
 
                     if (assignment.paperSource === "registration") {
+                        if (!assignment.registrationId) {
+                            throw new ConvexError(
+                                "Registration ID is missing from assignment."
+                            );
+                        }
 
+                        registration = await ctx.db.get(
+                            assignment.registrationId
+                        );
+
+                        if (!registration) {
+                            throw new ConvexError(
+                                "Cannot find registration."
+                            );
+                        }
+
+                        const paperUrl = registration.paperFileId
+                            ? await ctx.storage.getUrl(
+                                registration.paperFileId
+                            )
+                            : null;
 
                         paper = {
-                            id: assignment.registrationId,
+                            id: registration._id,
                             paperSource: "registration" as const,
                             paperTitle: registration.paperTitle,
                             paperTrack: registration.paperTrack,
-                            paperUrl: registration?.paperFileId ?? null,
+                            paperUrl,
                         };
 
-                    } else if (assignment.submittedPaperId) {
+                    } else if (assignment.paperSource === "call-for-papers") {
+                        if (!assignment.submittedPaperId) {
+                            throw new ConvexError(
+                                "Submitted paper ID is missing from assignment."
+                            );
+                        }
+
                         const submittedPaper = await ctx.db.get(
                             assignment.submittedPaperId
                         );
 
-                        if (submittedPaper) {
-                            const paperUrl = submittedPaper.paperFileId
-                                ? await ctx.storage.getUrl(submittedPaper.paperFileId)
-                                : null;
-
-                            paper = {
-                                ...submittedPaper,
-                                id: submittedPaper._id,
-                                paperSource: "call-for-papers" as const,
-                                paperUrl,
-                            };
+                        if (!submittedPaper) {
+                            throw new ConvexError(
+                                "Cannot find submitted paper."
+                            );
                         }
+
+                        const paperUrl = submittedPaper.paperFileId
+                            ? await ctx.storage.getUrl(
+                                submittedPaper.paperFileId
+                            )
+                            : null;
+
+                        paper = {
+                            ...submittedPaper,
+                            id: submittedPaper._id,
+                            paperSource: "call-for-papers" as const,
+                            paperUrl,
+                        };
+
                     }
 
                     // Get editor
@@ -1975,8 +2013,7 @@ export const deleteAssignments = mutation({
 
         if (
             !currentUser ||
-            currentUser.role !== "super-admin" ||
-            currentUser.status !== "active"
+            currentUser.role !== "super-admin"
         ) {
             throw new ConvexError("You don't have permission to perform this action.");
         }

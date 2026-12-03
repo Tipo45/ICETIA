@@ -2,11 +2,26 @@ import Footer from "@/components/footer";
 import Navbar from "@/components/navbar";
 import PublicationFooter from "@/components/publicationfooter";
 import PublicationHeader from "@/components/publicationheader";
-import Link from "next/link";
-import { LuCalendarDays, LuCheck, LuGlobe, LuMic, LuSparkles } from "react-icons/lu";
+import { LuCalendarDays, LuGlobe, LuSparkles } from "react-icons/lu";
 
 
 export default function workShop() {
+    const workShopTopics = [
+        "Artificial Intelligence & Machine Learning Applications",
+        "Cybersecurity, Privacy & Digital Trust",
+        "Smart Systems, Internet of Things & Intelligent Environments",
+        "Data Science, Analytics & Decision Intelligence",
+        "Cloud Computing, Edge Computing & Digital Infrastructure",
+        "Academic Publishing, Research Visibility & Grant Proposal Development",
+        "Technology Entrepreneurship & Innovation Commercialisation",
+        "Digital Transformation for Education, Governance, Health & Industry",
+    ];
+
+    const Topics = [
+        "Applied Mathematics and Scientific Computing",
+        "AI Security and Privacy",
+        "Data Analytics for Decision Making"
+    ]
     return (
         <section>
             <div className="sticky top-0 z-50">
@@ -49,16 +64,7 @@ export default function workShop() {
                                 </thead>
 
                                 <tbody>
-                                    {[
-                                        "Artificial Intelligence & Machine Learning Applications",
-                                        "Cybersecurity, Privacy & Digital Trust",
-                                        "Smart Systems, Internet of Things & Intelligent Environments",
-                                        "Data Science, Analytics & Decision Intelligence",
-                                        "Cloud Computing, Edge Computing & Digital Infrastructure",
-                                        "Academic Publishing, Research Visibility & Grant Proposal Development",
-                                        "Technology Entrepreneurship & Innovation Commercialisation",
-                                        "Digital Transformation for Education, Governance, Health & Industry",
-                                    ].map((topic, index) => (
+                                    {Topics.map((topic, index) => (
                                         <tr
                                             key={topic}
                                             className="transition-colors hover:bg-white/5"

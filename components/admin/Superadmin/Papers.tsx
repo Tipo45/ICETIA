@@ -1,30 +1,35 @@
 
 import { Badge } from "@/components/ui/badge";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
+    Card,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
 } from "@/components/ui/select";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
 } from "@/components/ui/table";
-import { LuDownload, LuSearch } from "react-icons/lu";
+import { LuDownload, LuSearch, LuTrash2 } from "react-icons/lu";
 import { AssignmentData, PaperRow, ParticipantData } from "./types";
+import { useMutation } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import { toast } from "sonner";
+import { Id } from "@/convex/_generated/dataModel";
+import { Button } from "@/components/ui/button";
 
 
 interface PapersProps {
@@ -54,6 +59,23 @@ export default function Papers({ papers,
     setPaperStatusFilter,
     filteredPapers,
     statusBadge, }: PapersProps) {
+
+    const deletePaper = useMutation(api.registration.deleteSubmittedPaper);
+
+    const handleDeletePaper = async (paperId: Id<"submittedPapers">) => {
+        try {
+            await deletePaper({ paperId });
+
+            toast.success("Paper deleted successfully.");
+        } catch (error) {
+            toast.error(
+                error instanceof Error
+                    ? error.message
+                    : "Failed to delete paper."
+            );
+        }
+    };
+
     return (
         <div>
             <div>
@@ -181,6 +203,19 @@ export default function Papers({ papers,
                                                         </a>
                                                     ) : (
                                                         <span className="text-xs text-slate-400">No file</span>
+                                                    )}
+                                                </TableCell>
+                                                <TableCell>
+                                                    {paper.paperSource === "call-for-papers" && paper.submittedPaperId && (
+                                                        <Button
+                                                            variant="destructive"
+                                                            size="sm"
+                                                            className="flex items-center gap-1 cursor-pointer"
+                                                            onClick={() => handleDeletePaper(paper.submittedPaperId!)}
+                                                        >
+                                                            <LuTrash2 size={14} className="mb-1" />
+                                                            Delete
+                                                        </Button>
                                                     )}
                                                 </TableCell>
                                             </TableRow>

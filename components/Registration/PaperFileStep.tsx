@@ -138,7 +138,7 @@ export default function PaperUploadStep({
                     </div>
 
                     <h4 className="mt-5 text-base font-semibold">
-                        Upload your paper for review
+                        Upload your camera-ready paper
                     </h4>
 
                     <p className="mt-2 max-w-md text-sm leading-6 text-slate-500">
@@ -230,10 +230,10 @@ export default function PaperUploadStep({
                                         target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">EAI-Proceedings-DOCX-Template</a>.
                             </li>
 
-                            {/* <li>
+                            <li>
                                  Ensure this is the final camera-ready
                                 version.
-                            </li> */}
+                            </li>
 
                             <li>
                                 The uploaded file should match the paper
