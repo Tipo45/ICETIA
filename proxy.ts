@@ -21,17 +21,16 @@ export default convexAuthNextjsMiddleware(async (request, { convexAuth }) => {
     }
   });
 
-  
+
 export const config = {
   // The following matcher runs middleware on all routes
   // except static assets.
   // matcher: ["/((?!.*\\..*|_next).*)", "/", "/(api|trpc)(.*)"],
   matcher: [
     "/admin/super-admin/:path*",
+    "/admin/editor/:path*",
+    "/admin/reviewer/:path*",
     "/api/auth",
     "/api/auth/:path*",
   ],
 };
-
-// "/admin/editor/:path*",
-// "/admin/reviewer/:path*",
