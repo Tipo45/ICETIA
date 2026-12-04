@@ -103,10 +103,15 @@ export default function EditorsAndReviewers({ assignments, openAddMember, editin
         }
     };
 
-    const deleteMember = async (id: Id<"users">) => {
+    const deleteMember = async (member: TeamMember) => {
         try {
-            await deleteTeamMember({ memberId: id });
-            toast.success("Team member removed.");
+            if (member.memberType === "user") {
+                await deleteTeamMember({
+                    memberId: member.id as Id<"users">,
+                });
+
+                toast.success("Team member removed.");
+            }
         } catch (error) {
             toast.error(getErrorMessage(error));
         }
@@ -238,11 +243,14 @@ export default function EditorsAndReviewers({ assignments, openAddMember, editin
 
                                 <TableBody>
                                     {teamMember.map((member) => {
-                                        const workload = assignments.filter((assignment) =>
-                                            member.role === "editor"
-                                                ? assignment.editorId === member.id
-                                                : assignment.reviewerIds.includes(member.id)
-                                        ).length;
+                                        const workload =
+                                            member.memberType === "user"
+                                                ? assignments.filter((assignment) =>
+                                                    member.role === "editor"
+                                                        ? assignment.editorId === member.id
+                                                        : assignment.reviewerIds.includes(member.id)
+                                                ).length
+                                                : 0;
 
                                         return (
                                             <TableRow key={member.id}>
@@ -277,12 +285,12 @@ export default function EditorsAndReviewers({ assignments, openAddMember, editin
                                                     <Badge
                                                         variant="outline"
                                                         className={
-                                                            member.status !== "inactive"
+                                                            member.status === "active"
                                                                 ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                                                                 : "border-slate-200 bg-slate-100 text-slate-500"
                                                         }
                                                     >
-                                                        {member.status === "active" ? "active" : "inactive"}
+                                                        {member.status === "active" ? "Active" : "Invited"}
                                                     </Badge>
                                                 </TableCell>
 
@@ -296,25 +304,35 @@ export default function EditorsAndReviewers({ assignments, openAddMember, editin
                                                         </DropdownMenuTrigger>
 
                                                         <DropdownMenuContent align="end">
-                                                            <DropdownMenuItem
-                                                                onClick={() => openEditMember(member)}
-                                                            >
-                                                                Edit member
-                                                            </DropdownMenuItem>
+                                                            {member.memberType === "user" ? (
+                                                                <>
+                                                                    <DropdownMenuItem
+                                                                        onClick={() => openEditMember(member)}
+                                                                    >
+                                                                        Edit member
+                                                                    </DropdownMenuItem>
 
-                                                            <DropdownMenuItem
-                                                                onClick={() => toggleMemberStatus(member.id)}
-                                                            >
-                                                                {member.status === "active"
-                                                                    ? "Deactivate"
-                                                                    : "Activate"}
-                                                            </DropdownMenuItem>
+                                                                    <DropdownMenuItem
+                                                                        onClick={() => toggleMemberStatus(member.id)}
+                                                                    >
+                                                                        {member.status === "active" ? "Deactivate" : "Activate"}
+                                                                    </DropdownMenuItem>
+                                                                </>
+                                                            ) : (
+                                                                <DropdownMenuItem
+                                                                // onClick={() => resendInvitation(member.id)}
+                                                                >
+                                                                    Resend invitation
+                                                                </DropdownMenuItem>
+                                                            )}
 
                                                             <DropdownMenuItem
                                                                 className="text-red-600"
-                                                                onClick={() => deleteMember(member.id)}
+                                                                onClick={() => deleteMember(member)}
                                                             >
-                                                                Remove member
+                                                                {member.memberType === "user"
+                                                                    ? "Remove member"
+                                                                    : "Cancel invitation"}
                                                             </DropdownMenuItem>
                                                         </DropdownMenuContent>
                                                     </DropdownMenu>

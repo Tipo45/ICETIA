@@ -17,10 +17,8 @@ export type PaperRow = {
     status: string;
 };
 
-
-
 export type AssignmentData = FunctionReturnType<
-  typeof api.registration.viewAssignments
+    typeof api.registration.viewAssignments
 >[number];
 
 export type TeamRole = "super-admin" | "editor" | "reviewer";
@@ -28,16 +26,22 @@ export type TeamRole = "super-admin" | "editor" | "reviewer";
 export type EditorialRole = "editor" | "reviewer";
 
 export type TeamMember = {
-    id: Id<"users">;
+    id: Id<"users"> | Id<"adminInvitations">;
+    memberType: "user" | "invitation";
     name: string;
     email: string;
-    role: TeamRole | undefined;
-    status: "active" | "inactive";
+    // role: TeamRole | undefined;
+    role: EditorialRole;
+    status: "active" | "inactive" | "invited" | "pending";
     createdAt: number;
 };
 
-export type EditorialMember = Omit<TeamMember, "role"> & {
-    role: EditorialRole;
+export type EditorialMember = TeamMember & {
+    role: "editor";
+};
+
+export type ReviewerMember = TeamMember & {
+    role: "reviewer";
 };
 
 export type ParticipantData = FunctionReturnType<

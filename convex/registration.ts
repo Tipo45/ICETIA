@@ -1106,16 +1106,8 @@ export const handleSaveMember = mutation({
 
         const expiresAt = Date.now() + 24 * 60 * 60 * 1000;
 
-        // Create inactive team member.
-        const memberId = await ctx.db.insert("users", {
-            name: args.name,
-            email,
-            role: args.role,
-            status: "inactive",
-        });
-
         // Save invitation.
-        await ctx.db.insert("adminInvitations", {
+        const memberId = await ctx.db.insert("adminInvitations", {
             name: args.name ?? "",
             email,
             role: args.role,
@@ -1346,40 +1338,79 @@ export const viewTeamMembers = query({
             );
         }
 
-        const team = await ctx.db.query("users").collect();
+        const users = await ctx.db.query("users").collect();
 
-        let filteredTeam = team.filter(
-            (member) =>
-                member.role === "editor" ||
-                member.role === "reviewer"
-        );
+        const activeMembers = users
+            .filter(
+                (member) =>
+                    (member.role === "editor" ||
+                        member.role === "reviewer") &&
+                    member.status === "active"
+            )
+            .map((member) => ({
+                id: member._id,
+                memberType: "user" as const,
+                name: member.name ?? "Unnamed Member",
+                email: member.email ?? "No email address",
+                role: member.role as "editor" | "reviewer",
+                status: "active" as const,
+                createdAt: member._creationTime,
+            }));
 
+        // 2. Fetch invitations that haven't been accepted or expired.
+        const invitations = await ctx.db
+            .query("adminInvitations")
+            .collect();
 
+        const pendingInvitations = invitations
+            .filter(
+                (invitation) =>
+                    !invitation.used &&
+                    invitation.expiresAt > Date.now() &&
+                    !activeMembers.some(
+                        (member) =>
+                            member.email.toLowerCase() ===
+                            invitation.email.toLowerCase()
+                    )
+            )
+            .map((invitation) => ({
+                id: invitation._id,
+                memberType: "invitation" as const,
+                name: invitation.name,
+                email: invitation.email,
+                role: invitation.role,
+                status: "pending" as const,
+                createdAt: invitation.createdAt,
+            }));
+
+        // 3. Combine both sources.
+        let team = [
+            ...activeMembers,
+            ...pendingInvitations,
+        ];
+
+        // 4. Apply role filter.
         if (args.role) {
-            filteredTeam = filteredTeam.filter(
+            team = team.filter(
                 (member) => member.role === args.role
             );
         }
 
+        // 5. Apply search filter.
         if (args.search?.trim()) {
             const search = args.search.trim().toLowerCase();
 
-            filteredTeam = filteredTeam.filter(
+            team = team.filter(
                 (member) =>
-                    member.name?.toLowerCase().includes(search) ||
-                    member.email?.toLowerCase().includes(search)
+                    member.name.toLowerCase().includes(search) ||
+                    member.email.toLowerCase().includes(search)
             );
         }
 
-        return filteredTeam.sort((a, b) => b._creationTime - a._creationTime)
-            .slice(0, 5).map((member) => ({
-                id: member._id,
-                name: member.name ?? "Unnamed Member",
-                email: member.email ?? "No email address",
-                role: member.role,
-                status: member.status ?? "active",
-                createdAt: member._creationTime,
-            }));
+        // 6. Sort and limit results.
+        return team
+            .sort((a, b) => b.createdAt - a.createdAt)
+            .slice(0, 5);
     },
 });
 

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
     Card,
     CardContent,
@@ -45,7 +45,10 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
-import { LuArrowUpRight, LuBell, LuBookOpen, LuChevronRight, LuCircleAlert, LuCircleCheck, LuClipboardCheck, LuClock3, LuEye, LuFileText, LuLayoutDashboard, LuLogOut, LuMenu, LuSearch, LuUserRound, LuUsers } from "react-icons/lu";
+import { LuArrowUpRight, LuBell, LuBookOpen, LuChevronRight, LuCircleAlert, LuCircleCheck, LuClipboardCheck, LuClock3, LuEye, LuFileText, LuLayoutDashboard, LuLogOut, LuMenu, LuRefreshCw, LuSearch, LuUserRound, LuUsers } from "react-icons/lu";
+import { useAuthActions } from "@convex-dev/auth/react";
+import { useConvexAuth } from "convex/react";
+import { useRouter } from "next/navigation";
 
 type Page =
     | "overview"
@@ -216,6 +219,32 @@ export default function EditorDashboard() {
     const [selectedPaper, setSelectedPaper] = useState<Paper | null>(null);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [readNotifications, setReadNotifications] = useState<number[]>([]);
+    const router = useRouter();
+    const { isAuthenticated, isLoading } = useConvexAuth();
+    const { signOut } = useAuthActions();
+    const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+    useEffect(() => {
+        if (!isLoading && !isAuthenticated) {
+            router.replace("/admin/login/editor");
+        }
+    }, [isAuthenticated, isLoading, router]);
+
+
+    const handleLogout = async () => {
+        try {
+            setIsLoggingOut(true);
+
+            await signOut();
+
+            router.replace("/admin/login/editor");
+            router.refresh();
+        } catch (error) {
+            console.error("Logout failed:", error);
+        } finally {
+            setIsLoggingOut(false);
+        }
+    };
 
     // Replace these with the authenticated editor's information.
     const editor = {
@@ -277,6 +306,17 @@ export default function EditorDashboard() {
         setMobileMenuOpen(false);
     };
 
+    if (!isAuthenticated || isLoading) {
+        return (
+            <div className="flex min-h-screen items-center justify-center bg-[#07111f] text-white">
+                <div className="text-center">
+                    <LuRefreshCw className="mx-auto h-7 w-7 animate-spin text-cyan-400" />
+                    <p className="mt-4 text-sm text-slate-300">Verifying admin access...</p>
+                </div>
+            </div>
+        );
+    }
+
     const SidebarContent = () => (
         <div className="flex h-full flex-col">
             {/* Brand */}
@@ -306,22 +346,20 @@ export default function EditorDashboard() {
                         <button
                             key={item.value}
                             onClick={() => navigate(item.value)}
-                            className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition-colors ${
-                                isActive
-                                    ? "bg-blue-600 text-white"
-                                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                            }`}
+                            className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition-colors ${isActive
+                                ? "bg-blue-600 text-white"
+                                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                                }`}
                         >
                             <Icon className="h-4 w-4" />
                             <span>{item.label}</span>
 
                             {item.value === "notifications" &&
                                 unreadCount > 0 && (
-                                    <span className={`ml-auto rounded-full px-2 py-0.5 text-xs ${
-                                        isActive
-                                            ? "bg-white/20 text-white"
-                                            : "bg-blue-600 text-white"
-                                    }`}>
+                                    <span className={`ml-auto rounded-full px-2 py-0.5 text-xs ${isActive
+                                        ? "bg-white/20 text-white"
+                                        : "bg-blue-600 text-white"
+                                        }`}>
                                         {unreadCount}
                                     </span>
                                 )}
@@ -350,11 +388,11 @@ export default function EditorDashboard() {
                         variant="ghost"
                         size="icon"
                         title="Logout"
-                        onClick={() => {
-                            // Connect your Convex Auth signOut function here.
-                        }}
+                        onClick={handleLogout}
+                        disabled={isLoggingOut}
+                        className="hover:text-red-600"
                     >
-                        <LuLogOut className="h-4 w-4" />
+                        {isLoggingOut ? "Logging out..." : <><LuLogOut size={17} /></>}
                     </Button>
                 </div>
             </div>
@@ -1054,7 +1092,7 @@ export default function EditorDashboard() {
                                     </p>
                                     <p className="mt-1 text-sm font-medium">
                                         {selectedPaper.paperSource ===
-                                        "registration"
+                                            "registration"
                                             ? "Registration"
                                             : "Call for Papers"}
                                     </p>
@@ -1115,12 +1153,12 @@ export default function EditorDashboard() {
                                                     variant="outline"
                                                     className={
                                                         reviewer.status ===
-                                                        "completed"
+                                                            "completed"
                                                             ? "border-green-500/20 bg-green-500/10 text-green-600"
                                                             : reviewer.status ===
-                                                              "accepted"
-                                                            ? "border-blue-500/20 bg-blue-500/10 text-blue-600"
-                                                            : "border-amber-500/20 bg-amber-500/10 text-amber-600"
+                                                                "accepted"
+                                                                ? "border-blue-500/20 bg-blue-500/10 text-blue-600"
+                                                                : "border-amber-500/20 bg-amber-500/10 text-amber-600"
                                                     }
                                                 >
                                                     {reviewer.status}

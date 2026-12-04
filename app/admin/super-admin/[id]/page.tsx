@@ -31,7 +31,7 @@ import ReviewsandDecisions from "@/components/admin/Superadmin/Reviews&Decisions
 import ReportsandActivity from "@/components/admin/Superadmin/Reports&Activity";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { getErrorMessage } from "@/components/lib/error-handler";
-import { AssignmentData, EditorialMember, EditorialRole, PaperRow, Section, TeamMember, TeamRole } from "@/components/admin/Superadmin/types";
+import { AssignmentData, EditorialMember, EditorialRole, PaperRow, ReviewerMember, Section, TeamMember, TeamRole } from "@/components/admin/Superadmin/types";
 
 
 const navigation: {
@@ -139,7 +139,7 @@ export default function SuperAdminPage() {
     }
 
     try {
-      if (editingMember) {
+      if (editingMember?.memberType === "user") {
         await updateMember({
           memberId: editingMember.id as Id<"users">,
           name: memberName.trim(),
@@ -190,10 +190,10 @@ export default function SuperAdminPage() {
   const submittedPapers = useQuery(
     api.registration.getSubmittedPapers,
     {
-        search: search || undefined,
-        paperTrack: selectedTrack || undefined,
+      search: search || undefined,
+      paperTrack: selectedTrack || undefined,
     }
-);
+  );
 
   const participantsList = participants ?? [];
 
@@ -226,55 +226,55 @@ export default function SuperAdminPage() {
 
     // 1. Registration papers
     for (const participant of participants ?? []) {
-        if (
-            participant.registrationPaper?.paperTitle &&
-            participant.registrationPaper?.paperTrack
-        ) {
-            result.push({
-                id: `${participant._id}-registration`,
-                paperSource: "registration",
-                registrationId: participant._id,
-                submittedPaperId: undefined,
-                registrationNumber: participant.registrationNumber,
-                author: `${participant.firstName} ${participant.lastName}`,
-                email: participant.email,
-                title: participant.registrationPaper.paperTitle,
-                track: participant.registrationPaper.paperTrack,
-                url: participant.registrationPaper.paperUrl,
-                source: "Registration",
-                status: "submitted",
-            });
-        }
+      if (
+        participant.registrationPaper?.paperTitle &&
+        participant.registrationPaper?.paperTrack
+      ) {
+        result.push({
+          id: `${participant._id}-registration`,
+          paperSource: "registration",
+          registrationId: participant._id,
+          submittedPaperId: undefined,
+          registrationNumber: participant.registrationNumber,
+          author: `${participant.firstName} ${participant.lastName}`,
+          email: participant.email,
+          title: participant.registrationPaper.paperTitle,
+          track: participant.registrationPaper.paperTrack,
+          url: participant.registrationPaper.paperUrl,
+          source: "Registration",
+          status: "submitted",
+        });
+      }
     }
 
     // 2. All public Call for Papers submissions
     for (const paper of submittedPapers ?? []) {
-        result.push({
-            id: paper._id,
-            paperSource: "call-for-papers",
-            registrationId: undefined,
-            submittedPaperId: paper._id,
-            registrationNumber: undefined,
-            author: paper.fullName,
-            email: paper.email,
-            title: paper.paperTitle,
-            track: paper.paperTrack,
-            url: paper.paperUrl,
-            source: "Call for Papers",
-            status: paper.status,
-        });
+      result.push({
+        id: paper._id,
+        paperSource: "call-for-papers",
+        registrationId: undefined,
+        submittedPaperId: paper._id,
+        registrationNumber: undefined,
+        author: paper.fullName,
+        email: paper.email,
+        title: paper.paperTitle,
+        track: paper.paperTrack,
+        url: paper.paperUrl,
+        source: "Call for Papers",
+        status: paper.status,
+      });
     }
 
     return result.sort((a, b) => {
-        // Newest first, using creation timestamps.
-        const getTime = (id: string) => {
-            const paper = submittedPapers?.find(p => p._id === id);
-            return paper?._creationTime ?? 0;
-        };
+      // Newest first, using creation timestamps.
+      const getTime = (id: string) => {
+        const paper = submittedPapers?.find(p => p._id === id);
+        return paper?._creationTime ?? 0;
+      };
 
-        return getTime(b.id) - getTime(a.id);
+      return getTime(b.id) - getTime(a.id);
     });
-}, [participants, submittedPapers]);
+  }, [participants, submittedPapers]);
 
   const unassignedPapers = papers.filter((paper) => {
     return !assignments.some((assignment) => {
@@ -290,13 +290,13 @@ export default function SuperAdminPage() {
     });
   });
 
-  const editors: EditorialMember[] = (teamMembers ?? []).filter(
-    (member): member is EditorialMember => member.role === "editor"
-  );
+  const editors = (teamMembers ?? []).filter(
+    (member) => member.role === "editor"
+  ) as EditorialMember[];
 
-  const reviewers: EditorialMember[] = (teamMembers ?? []).filter(
-    (member): member is EditorialMember => member.role === "reviewer"
-  );
+  const reviewers = (teamMembers ?? []).filter(
+    (member) => member.role === "reviewer"
+  ) as ReviewerMember[];
 
   const activeEditors = editors.filter(
     (member) => member.status === "active"
@@ -310,7 +310,7 @@ export default function SuperAdminPage() {
     const matchesSearch =
       paper.title.toLowerCase().includes(paperSearch.toLowerCase()) ||
       paper.author.toLowerCase().includes(paperSearch.toLowerCase()) ||
-      (paper.registrationNumber ?? "" ).toLowerCase().includes(paperSearch.toLowerCase());
+      (paper.registrationNumber ?? "").toLowerCase().includes(paperSearch.toLowerCase());
 
     const matchesStatus =
       paperStatusFilter === "all" || paper.status === paperStatusFilter;
@@ -348,7 +348,7 @@ export default function SuperAdminPage() {
 
   const getPaper = (id: string) => papers.find((paper) => paper.id === id);
 
-  const getMember = (id: Id<"users">): TeamMember | undefined =>
+  const getMember = (id: Id<"users"> | Id<"adminInvitations">): TeamMember | undefined =>
     (teamMembers ?? []).find((member) => member.id === id);
 
   const statusBadge = (status: string) => {

@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from "@/components/ui/select";
 import { LuClipboardList, LuFileText, LuPlus, LuUserRound, LuUsers } from "react-icons/lu";
-import { AssignmentData, EditorialMember, EditorialRole, Paper, PaperRow, ParticipantData, Section, TeamMember, TeamRole } from "./types";
+import { AssignmentData, EditorialMember, EditorialRole, Paper, PaperRow, ParticipantData, ReviewerMember, Section, TeamMember, TeamRole } from "./types";
 
 
 
@@ -21,7 +21,7 @@ interface OverviewProps {
 
     papers: PaperRow[];
     editors: EditorialMember[];
-    reviewers: EditorialMember[];
+    reviewers: ReviewerMember[];
     assignments: AssignmentData[];
     unassignedPapers: Paper[];
 
@@ -37,7 +37,7 @@ interface OverviewProps {
     setMemberRole: React.Dispatch<React.SetStateAction<EditorialRole>>;
 
     activeEditors: EditorialMember[];
-    activeReviewers: EditorialMember[];
+    activeReviewers: ReviewerMember[];
 
     setActiveSection: React.Dispatch<React.SetStateAction<Section>>;
     openAddMember: (role: EditorialRole) => void;

@@ -106,6 +106,8 @@ export default function AcceptInvitationPage() {
 
                 const result = await acceptInvitation({ token });
 
+                const userId = (result.userId).slice(0, 10);
+
                 if (!result.success || !result.userId) {
                     throw new Error("Account activation was unsuccessful.");
                 }
@@ -113,9 +115,9 @@ export default function AcceptInvitationPage() {
                 toast.success("Your account has been created successfully!");
 
                 if (result.role === "editor") {
-                    router.replace(`/admin/editor/${result.userId}`);
+                    router.replace(`/admin/editor/${userId}`);
                 } else {
-                    router.replace(`/admin/reviewer/${result.userId}`);
+                    router.replace(`/admin/reviewer/${userId}`);
                 }
 
                 router.refresh();
