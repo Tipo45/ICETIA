@@ -40,7 +40,7 @@ import { useMutation } from "convex/react";
 import React, { Dispatch, SetStateAction, useState } from "react";
 import { LuClipboardList, LuPlus } from "react-icons/lu";
 import { toast } from "sonner";
-import { AssignmentData, PaperRow, TeamMember } from "./types";
+import { AssignmentData, PaperRow, ReviewerMember, TeamMember } from "./types";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { FiMoreHorizontal } from "react-icons/fi";
 
@@ -64,7 +64,7 @@ interface PaperAssignmentsProps {
   setSelectedEditorId: Dispatch<SetStateAction<Id<"users"> | "">>;
 
   activeEditors: TeamMember[];
-  activeReviewers: TeamMember[];
+  activeReviewers: ReviewerMember[];
 
   selectedReviewerIds: Id<"users">[];
   setSelectedReviewerIds: Dispatch<SetStateAction<Id<"users">[]>>;

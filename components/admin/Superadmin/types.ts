@@ -1,6 +1,13 @@
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
+import { useQuery } from "convex/react";
 import { FunctionReturnType } from "convex/server";
+
+
+const teamMembers = useQuery(
+    api.registration.viewTeamMembers,
+    { search: "" }
+);
 
 export type PaperRow = {
     id: string;
@@ -36,12 +43,16 @@ export type TeamMember = {
     createdAt: number;
 };
 
+export type TeamMemberItem = NonNullable<typeof teamMembers>[number];
+
 export type EditorialMember = TeamMember & {
     role: "editor";
 };
 
-export type ReviewerMember = TeamMember & {
+export type ReviewerMember = TeamMemberItem & {
+    memberType: "user";
     role: "reviewer";
+    status: "active";
 };
 
 export type ParticipantData = FunctionReturnType<

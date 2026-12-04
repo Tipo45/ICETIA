@@ -302,9 +302,12 @@ export default function SuperAdminPage() {
     (member) => member.status === "active"
   );
 
-  const activeReviewers = reviewers.filter(
-    (member) => member.status === "active"
-  );
+  const activeReviewers = (teamMembers ?? []).filter(
+  (member): member is ReviewerMember =>
+    member.memberType === "user" &&
+    member.role === "reviewer" &&
+    member.status === "active"
+);
 
   const filteredPapers = papers.filter((paper) => {
     const matchesSearch =
