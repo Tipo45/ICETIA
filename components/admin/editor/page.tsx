@@ -47,8 +47,9 @@ import {
 } from "@/components/ui/table";
 import { LuArrowUpRight, LuBell, LuBookOpen, LuChevronRight, LuCircleAlert, LuCircleCheck, LuClipboardCheck, LuClock3, LuEye, LuFileText, LuLayoutDashboard, LuLogOut, LuMenu, LuRefreshCw, LuSearch, LuUserRound, LuUsers } from "react-icons/lu";
 import { useAuthActions } from "@convex-dev/auth/react";
-import { useConvexAuth } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
+import { api } from "@/convex/_generated/api";
 
 type Page =
     | "overview"
@@ -247,11 +248,7 @@ export default function EditorDashboard() {
     };
 
     // Replace these with the authenticated editor's information.
-    const editor = {
-        name: "Dr. John Smith",
-        email: "john@example.com",
-        role: "Editor",
-    };
+    const editor = useQuery(api.registration.getCurrentEditor);
 
     const unreadCount = notifications.filter(
         (notification) =>
@@ -377,10 +374,10 @@ export default function EditorDashboard() {
 
                     <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold">
-                            {editor.name}
+                            {editor?.name}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                            {editor.role}
+                            {editor?.role}
                         </p>
                     </div>
 
@@ -528,7 +525,7 @@ export default function EditorDashboard() {
         <div className="space-y-6">
             <div className="flex flex-col gap-3 tablet:flex-row tablet:items-center tablet:justify-between">
                 <PageHeading
-                    title={`Welcome, ${editor.name.split(" ")[0]}`}
+                    title={`Welcome, ${editor?.name?.split(" ")[0] ?? "Editor"} `}
                     description="Here's an overview of your editorial activities."
                 />
 
@@ -907,9 +904,9 @@ export default function EditorDashboard() {
                     </Avatar>
 
                     <div>
-                        <h2 className="text-xl font-bold">{editor.name}</h2>
+                        <h2 className="text-xl font-bold">{editor?.name}</h2>
                         <p className="text-sm text-muted-foreground">
-                            {editor.email}
+                            {editor?.email}
                         </p>
                         <Badge className="mt-2">Editor</Badge>
                     </div>
@@ -933,7 +930,7 @@ export default function EditorDashboard() {
                                 Full name
                             </p>
                             <p className="mt-1 text-sm font-medium">
-                                {editor.name}
+                                {editor?.name}
                             </p>
                         </div>
 
@@ -942,7 +939,7 @@ export default function EditorDashboard() {
                                 Email address
                             </p>
                             <p className="mt-1 text-sm font-medium">
-                                {editor.email}
+                                {editor?.email}
                             </p>
                         </div>
 
@@ -951,7 +948,7 @@ export default function EditorDashboard() {
                                 Account role
                             </p>
                             <p className="mt-1 text-sm font-medium">
-                                {editor.role}
+                                {editor?.role}
                             </p>
                         </div>
                     </div>
