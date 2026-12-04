@@ -14,6 +14,7 @@ import {
 import { verifyAdminEmail } from "./emailTemplate";
 import { logActivity } from "./editorial";
 import { generateInvitationToken } from "./paperSubmission";
+import { getAuthUserId } from "@convex-dev/auth/server";
 
 
 export const resend: Resend = new Resend(components.resend, {
@@ -1010,9 +1011,9 @@ export const getCurrentEditor = query({
 
         const user = await ctx.db.get(userId);
 
-        if (!user) return null;
 
-        if (user.role !== "editor") {
+
+        if (!user || user.role !== "editor" || user.status !== "active") {
             throw new ConvexError(
                 "You are not authorized to access the editor dashboard."
             );
@@ -1039,9 +1040,7 @@ export const getCurrentReviewer = query({
 
         const user = await ctx.db.get(userId);
 
-        if (!user) return null;
-
-        if (user.role !== "reviewer") {
+        if (!user || user.role !== "reviewer" || user.status !== "active") {
             throw new ConvexError(
                 "You are not authorized to access the reviewer dashboard."
             );
@@ -1329,6 +1328,24 @@ export const viewTeamMembers = query({
         ))
     },
     handler: async (ctx, args) => {
+
+        const userId = await getAuthUserId(ctx);
+
+        if (!userId) {
+            throw new ConvexError("You must be logged in.");
+        }
+
+        const currentUser = await ctx.db.get(userId);
+
+        if (
+            !currentUser ||
+            currentUser.role !== "super-admin"
+        ) {
+            throw new ConvexError(
+                "You are not authorized to access team members."
+            );
+        }
+
         const team = await ctx.db.query("users").collect();
 
         let filteredTeam = team.filter(
@@ -1363,59 +1380,6 @@ export const viewTeamMembers = query({
                 status: member.status ?? "active",
                 createdAt: member._creationTime,
             }));
-    },
-});
-
-export const deleteTeamMember = mutation({
-    args: {
-        memberId: v.id("users"),
-    },
-
-    handler: async (ctx, args) => {
-        const identity = await ctx.auth.getUserIdentity();
-
-        if (!identity) {
-            throw new ConvexError("You must be logged in.");
-        }
-
-        const userId = identity.subject.split("|")[0] as Id<"users">;
-        const currentUser = await ctx.db.get(userId);
-
-        if (currentUser?.role !== "super-admin") {
-            throw new ConvexError("You don't have permission to perform this action.");
-        }
-
-        const member = await ctx.db.get(args.memberId);
-
-        if (!member || !["editor", "reviewer"].includes(member.role ?? "")) {
-            throw new ConvexError("Team member not found.");
-        }
-
-        await logActivity(ctx, {
-            adminId: userId,
-            actorName: currentUser.name ?? "Unknown user",
-            actorEmail: currentUser.email,
-            actorRole: currentUser.role,
-
-            action: "team_member_deleted",
-            category: "team",
-
-            description: `Deleted the ${member.role ?? "team member"} account belonging to ${member.name ?? member.email}.`,
-
-            entityId: String(member._id),
-            entityType: "user",
-
-            metadata: {
-                memberName: member.name,
-                memberEmail: member.email,
-                memberRole: member.role,
-            },
-        });
-
-        // Then delete the member.
-        await ctx.db.delete(member._id);
-
-        return { success: true };
     },
 });
 

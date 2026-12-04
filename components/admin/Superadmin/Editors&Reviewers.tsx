@@ -19,12 +19,12 @@ import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from "@
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import { FiLoader, FiMoreHorizontal } from "react-icons/fi";
 import { LuPlus, LuSearch, LuUsers } from "react-icons/lu";
 import { toast } from "sonner";
-import { AssignmentData, EditorialMember, EditorialRole, TeamMember, TeamRole } from "./types";
+import { AssignmentData, EditorialRole, TeamMember, TeamRole } from "./types";
 
 
 
@@ -70,7 +70,7 @@ export default function EditorsAndReviewers({ assignments, openAddMember, editin
         role: teamRoleFilter === "all" ? undefined : teamRoleFilter,
     });
     const updateTeamMemberStatus = useMutation(api.registration.toggleTeamMemberStatus);
-    const deleteTeamMember = useMutation(api.registration.deleteTeamMember);
+    const deleteTeamMember = useAction(api.admin.deleteTeamMember);
 
     const teamMember = viewTeamMembers ?? [];
 

@@ -38,9 +38,12 @@ export default defineSchema({
 
         createdAt: v.number(),
         createdBy: v.id("users"),
+        acceptedAt: v.optional(v.number()),
+        userId: v.optional(v.id("users")),
     })
         .index("by_email", ["email"])
-        .index("by_token_hash", ["tokenHash"]),
+        .index("by_token_hash", ["tokenHash"])
+        .index("by_created_by", ["createdBy"]),
 
     registrations: defineTable({
         registrationNumber: v.string(),

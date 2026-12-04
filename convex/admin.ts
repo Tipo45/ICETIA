@@ -3,11 +3,15 @@ import {
   mutation,
   query,
   internalQuery,
+  internalMutation,
+  action,
 } from "./_generated/server";
 
 import { v } from "convex/values";
 import { ConvexError } from "convex/values";
-import { getAuthUserId } from "@convex-dev/auth/server";
+import { getAuthUserId, invalidateSessions } from "@convex-dev/auth/server";
+import { logActivity } from "./editorial";
+import { internal } from "./_generated/api";
 
 // Hash an invitation token before storing or looking it up.
 async function hashToken(token: string): Promise<string> {
@@ -140,7 +144,6 @@ export const getInvitation = query({
       return { valid: false };
     }
 
-    const token =generateToken();
     const tokenHash = await hashToken(args.token);
 
     const invitation = await ctx.db
@@ -175,7 +178,7 @@ export const getInvitationForPasswordSignup = internalQuery({
   },
 
   handler: async (ctx, args) => {
-    const token = generateToken();
+
     const tokenHash = await hashToken(args.token);
 
     const invitation = await ctx.db
@@ -253,9 +256,9 @@ export const acceptInvitation = mutation({
     }
 
     // Prevent an already-active account from claiming another role.
-    if (user.status === "active") {
+    if (user.status === "active" || user.role) {
       throw new ConvexError(
-        "This account has already been activated."
+        "This account has already been activated or assigned a role."
       );
     }
 
@@ -268,6 +271,8 @@ export const acceptInvitation = mutation({
 
     await ctx.db.patch(invitation._id, {
       used: true,
+      acceptedAt: Date.now(),
+      userId: userId,
     });
 
     return {
@@ -275,5 +280,145 @@ export const acceptInvitation = mutation({
       userId,
       role: invitation.role,
     };
+  },
+});
+
+export const getMemberForDeletion = internalQuery({
+  args: {
+    adminId: v.id("users"),
+    memberId: v.id("users"),
+  },
+
+  handler: async (ctx, args) => {
+    const admin = await ctx.db.get(args.adminId);
+
+    if (
+      !admin ||
+      admin.role !== "super-admin"
+    ) {
+      throw new ConvexError("You don't have permission to perform this action.");
+    }
+
+    const member = await ctx.db.get(args.memberId);
+
+    if (
+      !member ||
+      !["editor", "reviewer"].includes(member.role ?? "")
+    ) {
+      throw new ConvexError("Team member not found.");
+    }
+
+    if (member._id === admin._id) {
+      throw new ConvexError("You cannot delete your own account.");
+    }
+
+    return true;
+  },
+});
+
+export const permanentlyDeleteTeamMember = internalMutation({
+  args: {
+    adminId: v.id("users"),
+    memberId: v.id("users"),
+  },
+
+  handler: async (ctx, args) => {
+    const admin = await ctx.db.get(args.adminId);
+
+    if (
+      !admin ||
+      admin.role !== "super-admin" ||
+      admin.status !== "active"
+    ) {
+      throw new ConvexError("Unauthorized access.");
+    }
+
+    const member = await ctx.db.get(args.memberId);
+
+    if (
+      !member ||
+      !["editor", "reviewer"].includes(member.role ?? "")
+    ) {
+      throw new ConvexError("Team member not found.");
+    }
+
+    await logActivity(ctx, {
+      adminId: admin._id,
+      actorName: admin.name ?? "Unknown user",
+      actorEmail: admin.email,
+      actorRole: admin.role,
+
+      action: "team_member_deleted",
+      category: "team",
+
+      description: `Permanently deleted the ${member.role} account belonging to ${member.name ?? member.email}.`,
+
+      entityId: String(member._id),
+      entityType: "user",
+
+      metadata: {
+        memberName: member.name,
+        memberEmail: member.email,
+        memberRole: member.role,
+      },
+    });
+
+    // Delete all invitations belonging to this email.
+    if (member.email) {
+      const invitations = await ctx.db
+        .query("adminInvitations")
+        .withIndex("by_email", (q) =>
+          q.eq("email", member.email!.trim().toLowerCase())
+        )
+        .collect();
+
+      for (const invitation of invitations) {
+        await ctx.db.delete(invitation._id);
+      }
+    }
+
+    // Permanently delete the user document.
+    await ctx.db.delete(member._id);
+
+    return { success: true };
+  },
+});
+
+export const deleteTeamMember = action({
+  args: {
+    memberId: v.id("users"),
+  },
+
+  handler: async (ctx, args) => {
+    const adminId = await getAuthUserId(ctx);
+
+    if (!adminId) {
+      throw new ConvexError("You must be logged in.");
+    }
+
+    // Validate permissions and target before invalidating sessions.
+    await ctx.runQuery(
+      internal.admin.getMemberForDeletion,
+      {
+        adminId,
+        memberId: args.memberId,
+      }
+    );
+
+    // Revoke all active sessions across the member's devices.
+    await invalidateSessions(ctx, {
+      userId: args.memberId,
+    });
+
+    // Deactivate the account and record the activity.
+    await ctx.runMutation(
+      internal.admin.permanentlyDeleteTeamMember,
+      {
+        adminId,
+        memberId: args.memberId,
+      }
+    );
+
+    return { success: true };
   },
 });

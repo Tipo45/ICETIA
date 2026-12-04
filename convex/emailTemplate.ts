@@ -181,7 +181,7 @@ export function verifyAdminEmail({
   
   This code will expire in 10 minutes. For your security, please do not share it with anyone.
   
-  If you did not initiate this request, you can safely ignore this email. No changes will be made to your registration.
+  If you did not initiate this request, you can safely ignore this email. No changes will be made to your account.
 
   Thank you for your interest in ICETIA 2027. We look forward to receiving your research contribution.
   
@@ -239,8 +239,8 @@ export function editorInvite({
   role,
   token
 }: editorialInviteProps) {
-  const invitationUrl =
-        `https://icetia.vercel.app/admin/accept-invitation?token=${encodeURIComponent(token)}`;
+  // const invitationUrl = `https://icetiaconference.org/admin/accept-invitation?token=${encodeURIComponent(token)}`;
+  const invitationUrl = `https://icetia.vercel.app/admin/accept-invitation?token=${encodeURIComponent(token)}`;
   return `
   Dear ${name || "Colleague"},
 
@@ -292,8 +292,9 @@ export function reviewerInvite({
   role,
   token
 }: editorialInviteProps) {
-  const invitationUrl =
-        `https://icetia.vercel.app/admin/accept-invitation?token=${encodeURIComponent(token)}`;
+  // const invitationUrl = `https://icetiaconference.org/admin/accept-invitation?token=${encodeURIComponent(token)}`;
+    const invitationUrl = `https://icetia.vercel.app/admin/accept-invitation?token=${encodeURIComponent(token)}`;
+
   return `
   Dear ${name || "Colleague"},
   

@@ -106,6 +106,10 @@ export default function AcceptInvitationPage() {
 
                 const result = await acceptInvitation({ token });
 
+                if (!result.success || !result.userId) {
+                    throw new Error("Account activation was unsuccessful.");
+                }
+
                 toast.success("Your account has been created successfully!");
 
                 if (result.role === "editor") {
@@ -117,19 +121,22 @@ export default function AcceptInvitationPage() {
                 router.refresh();
 
             } catch (err) {
-                const message =
+                console.error("Invitation activation error:", err);
+
+                toast.error(
                     err instanceof Error
                         ? err.message
-                        : "Unable to activate your account.";
+                        : "Unable to activate your account."
+                );
 
-                toast.error(message);
-                activationStarted.current = false;
+                setPendingActivation(false);
 
             } finally {
-                setPendingActivation(false);
+                activationStarted.current = false;
                 setIsSubmitting(false);
             }
         };
+
 
         void activateAccount();
 
@@ -340,7 +347,9 @@ export default function AcceptInvitationPage() {
                             {isSubmitting ? (
                                 <>
                                     <LuLoader size={18} className="animate-spin" />
-                                    Creating account...
+                                    {pendingActivation
+                                        ? "Activating account..."
+                                        : "Creating account..."}
                                 </>
                             ) : (
                                 "Activate account"

@@ -20,15 +20,19 @@ export const {
                 throw new Error("Unauthorized access.");
             }
 
+            if (user.status === "inactive") {
+                throw new Error("This account has been deactivated.");
+            }
+
             const allowedRoles = [
                 "super-admin",
                 "editor",
                 "reviewer"
             ];
 
-            if (!user.role || !allowedRoles.includes(user.role)) {
-                throw new Error("You are not authorized to access the admin dashboard.");
-            }
+            // if (!user.role || !allowedRoles.includes(user.role)) {
+            //     throw new Error("You are not authorized to access the admin dashboard.");
+            // }
 
         },
     },
