@@ -18,11 +18,11 @@ const dates = [
     date: "15 March 2027",
   },
   {
-    title: "Camera-Ready Paper Submission Deadline",
+    title: "Author Registration Deadline",
     date: "25 March 2027",
   },
   {
-    title: "Author Registration Deadline",
+    title: "Camera-Ready Paper Submission Deadline",
     date: "31 March 2027",
   },
   {

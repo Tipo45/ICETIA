@@ -30,7 +30,7 @@ export default function Hero() {
   const router = useRouter();
 
   const handleCFPButton = () => {
-    router.push("/registration/authors-registration");
+    router.push("/conference/for-authors/call-for-papers");
   };
 
   const handleRegButton = () => {

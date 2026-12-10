@@ -34,7 +34,7 @@ const dates = [
   },
   {
     title: "Camera-Ready Paper Submission Deadline",
-    date: "25 March 2027",
+    date: "31 March 2027",
   },
   {
     title: "Conference Dates",
@@ -286,7 +286,7 @@ export default function CallForPapers() {
   const router = useRouter();
 
   const handleCFPButton = () => {
-    router.push("/registration/authors-registration");
+    router.push("/conference/for-authors/call-for-papers");
   };
 
   return (

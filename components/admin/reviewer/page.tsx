@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -37,7 +37,11 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { LuArrowDownToLine, LuArrowUpRight, LuBell, LuBookOpen, LuCalendarDays, LuCheck, LuChevronRight, LuCircleAlert, LuCircleCheck, LuClipboardCheck, LuClock3, LuEye, LuFileText, LuLayoutDashboard, LuLogOut, LuMenu, LuSearch, LuSend, LuShieldCheck, LuUser, LuUserRound, LuUsers, LuX } from "react-icons/lu";
+import { LuArrowDownToLine, LuArrowUpRight, LuBell, LuBookOpen, LuCalendarDays, LuCheck, LuChevronRight, LuCircleAlert, LuCircleCheck, LuClipboardCheck, LuClock3, LuEye, LuFileText, LuLayoutDashboard, LuLogOut, LuMenu, LuRefreshCw, LuSearch, LuSend, LuShieldCheck, LuUser, LuUserRound, LuUsers, LuX } from "react-icons/lu";
+import { useConvexAuth, useQuery } from "convex/react";
+import { useAuthActions } from "@convex-dev/auth/react";
+import { useRouter } from "next/navigation";
+import { api } from "@/convex/_generated/api";
 
 type Page =
   | "overview"
@@ -200,13 +204,19 @@ const navItems: {
   label: string;
   icon: React.ElementType;
 }[] = [
-  { id: "overview", label: "Overview", icon: LuLayoutDashboard },
-  { id: "reviews", label: "My Reviews", icon: LuFileText },
-  { id: "notifications", label: "Notifications", icon: LuBell },
-  { id: "profile", label: "My Profile", icon: LuUser },
-];
+    { id: "overview", label: "Overview", icon: LuLayoutDashboard },
+    { id: "reviews", label: "My Reviews", icon: LuFileText },
+    { id: "notifications", label: "Notifications", icon: LuBell },
+    { id: "profile", label: "My Profile", icon: LuUser },
+  ];
 
 export default function ReviewerDashboardPage() {
+
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const { signOut } = useAuthActions();
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const router = useRouter();
+  const reviewer = useQuery(api.registration.getCurrentReviewer);
   const [activePage, setActivePage] = useState<Page>("overview");
   const [reviews, setReviews] = useState(initialReviews);
   const [notifications, setNotifications] =
@@ -319,12 +329,12 @@ export default function ReviewerDashboardPage() {
       previous.map((review) =>
         review._id === selectedReview._id
           ? {
-              ...review,
-              status: "submitted",
-              recommendation,
-              commentsToAuthor,
-              confidentialComments,
-            }
+            ...review,
+            status: "submitted",
+            recommendation,
+            commentsToAuthor,
+            confidentialComments,
+          }
           : review
       )
     );
@@ -345,6 +355,21 @@ export default function ReviewerDashboardPage() {
   const navigate = (page: Page) => {
     setActivePage(page);
     setMobileMenuOpen(false);
+  };
+
+  const handleLogout = async () => {
+    try {
+      setIsLoggingOut(true);
+
+      await signOut();
+
+      router.replace("/admin/login/editor");
+      router.refresh();
+    } catch (error) {
+      console.error("Logout failed:", error);
+    } finally {
+      setIsLoggingOut(false);
+    }
   };
 
   const Sidebar = () => (
@@ -375,11 +400,10 @@ export default function ReviewerDashboardPage() {
               <button
                 key={item.id}
                 onClick={() => navigate(item.id)}
-                className={`flex w-full items-center justify-between rounded-lg px-3 py-3 text-sm transition ${
-                  active
-                    ? "bg-cyan-500 text-white shadow-lg shadow-cyan-950/20"
-                    : "text-slate-300 hover:bg-white/5 hover:text-white"
-                }`}
+                className={`flex w-full items-center justify-between rounded-lg px-3 py-3 text-sm transition ${active
+                  ? "bg-cyan-500 text-white shadow-lg shadow-cyan-950/20"
+                  : "text-slate-300 hover:bg-white/5 hover:text-white"
+                  }`}
               >
                 <span className="flex items-center gap-3">
                   <Icon className="h-4 w-4" />
@@ -407,21 +431,24 @@ export default function ReviewerDashboardPage() {
           </Avatar>
           <div className="min-w-0">
             <p className="truncate text-sm font-medium">
-              Reviewer Account
+              {reviewer?.name ?? "Reviewer Account"}
             </p>
             <p className="text-xs text-slate-400">
-              Reviewer
+              {reviewer?.email ?? "Loading..."}
             </p>
           </div>
         </div>
 
         <button
-          onClick={() => {
-            // Connect to Convex Auth signOut here.
-          }}
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-300 transition hover:bg-white/5 hover:text-white"
+          onClick={handleLogout}
+          disabled={isLoggingOut}
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-red-500 transition hover:bg-white/5 hover:text-white"
         >
-          <LuLogOut className="h-4 w-4" />
+          {isLoggingOut ?
+            <LuRefreshCw className="h-4 w-4 animate-spin" />
+            :
+            <LuLogOut className="h-4 w-4" />
+          }
           Sign out
         </button>
       </div>
@@ -865,11 +892,10 @@ export default function ReviewerDashboardPage() {
                   )
                 )
               }
-              className={`flex w-full gap-4 rounded-xl border p-4 text-left transition hover:bg-slate-50 ${
-                notification.read
-                  ? "border-slate-100 bg-white"
-                  : "border-cyan-100 bg-cyan-50/50"
-              }`}
+              className={`flex w-full gap-4 rounded-xl border p-4 text-left transition hover:bg-slate-50 ${notification.read
+                ? "border-slate-100 bg-white"
+                : "border-cyan-100 bg-cyan-50/50"
+                }`}
             >
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-cyan-700 shadow-sm">
                 {notification.type === "invitation" ? (
@@ -985,6 +1011,24 @@ export default function ReviewerDashboardPage() {
       </div>
     </>
   );
+
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) {
+      router.replace("/admin/login/reviewer");
+    }
+  }, [isAuthenticated, isLoading, router]);
+
+
+  if (!isAuthenticated || isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#07111f] text-white">
+        <div className="text-center">
+          <LuRefreshCw className="mx-auto h-7 w-7 animate-spin text-cyan-400" />
+          <p className="mt-4 text-sm text-slate-300">Verifying admin access...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -1179,100 +1223,100 @@ export default function ReviewerDashboardPage() {
                 {["accepted", "in_progress"].includes(
                   selectedReview.status
                 ) && (
-                  <>
-                    <Separator />
+                    <>
+                      <Separator />
 
-                    <div>
-                      <h3 className="mb-3 text-sm font-semibold text-slate-800">
-                        Submit Your Evaluation
-                      </h3>
+                      <div>
+                        <h3 className="mb-3 text-sm font-semibold text-slate-800">
+                          Submit Your Evaluation
+                        </h3>
 
-                      <div className="space-y-4">
-                        <div className="space-y-2">
-                          <Label>
-                            Overall recommendation
-                          </Label>
-                          <Select
-                            value={recommendation}
-                            onValueChange={(value) =>
-                              setRecommendation(
-                                value as Recommendation
-                              )
+                        <div className="space-y-4">
+                          <div className="space-y-2">
+                            <Label>
+                              Overall recommendation
+                            </Label>
+                            <Select
+                              value={recommendation}
+                              onValueChange={(value) =>
+                                setRecommendation(
+                                  value as Recommendation
+                                )
+                              }
+                            >
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select your recommendation" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="accept">
+                                  Accept
+                                </SelectItem>
+                                <SelectItem value="minor_revision">
+                                  Minor Revision
+                                </SelectItem>
+                                <SelectItem value="major_revision">
+                                  Major Revision
+                                </SelectItem>
+                                <SelectItem value="reject">
+                                  Reject
+                                </SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label>
+                              Comments to the author
+                            </Label>
+                            <Textarea
+                              rows={5}
+                              value={commentsToAuthor}
+                              onChange={(event) =>
+                                setCommentsToAuthor(event.target.value)
+                              }
+                              placeholder="Provide constructive feedback, observations and suggestions for improvement..."
+                            />
+                            <p className="text-xs text-slate-400">
+                              These comments may be shared with the author.
+                            </p>
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label>
+                              Confidential comments to the editor
+                            </Label>
+                            <Textarea
+                              rows={4}
+                              value={confidentialComments}
+                              onChange={(event) =>
+                                setConfidentialComments(
+                                  event.target.value
+                                )
+                              }
+                              placeholder="Provide confidential observations for the editor..."
+                            />
+                            <p className="text-xs text-slate-400">
+                              These comments are only visible to the editorial team.
+                            </p>
+                          </div>
+
+                          <Button
+                            className="w-full bg-[#071B33] hover:bg-[#102d50]"
+                            disabled={
+                              !recommendation ||
+                              !commentsToAuthor.trim()
+                            }
+                            onClick={() =>
+                              setSubmissionDialogOpen(true)
                             }
                           >
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select your recommendation" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="accept">
-                                Accept
-                              </SelectItem>
-                              <SelectItem value="minor_revision">
-                                Minor Revision
-                              </SelectItem>
-                              <SelectItem value="major_revision">
-                                Major Revision
-                              </SelectItem>
-                              <SelectItem value="reject">
-                                Reject
-                              </SelectItem>
-                            </SelectContent>
-                          </Select>
+                            <LuSend className="mr-2 h-4 w-4" />
+                            Submit Review
+                          </Button>
                         </div>
-
-                        <div className="space-y-2">
-                          <Label>
-                            Comments to the author
-                          </Label>
-                          <Textarea
-                            rows={5}
-                            value={commentsToAuthor}
-                            onChange={(event) =>
-                              setCommentsToAuthor(event.target.value)
-                            }
-                            placeholder="Provide constructive feedback, observations and suggestions for improvement..."
-                          />
-                          <p className="text-xs text-slate-400">
-                            These comments may be shared with the author.
-                          </p>
-                        </div>
-
-                        <div className="space-y-2">
-                          <Label>
-                            Confidential comments to the editor
-                          </Label>
-                          <Textarea
-                            rows={4}
-                            value={confidentialComments}
-                            onChange={(event) =>
-                              setConfidentialComments(
-                                event.target.value
-                              )
-                            }
-                            placeholder="Provide confidential observations for the editor..."
-                          />
-                          <p className="text-xs text-slate-400">
-                            These comments are only visible to the editorial team.
-                          </p>
-                        </div>
-
-                        <Button
-                          className="w-full bg-[#071B33] hover:bg-[#102d50]"
-                          disabled={
-                            !recommendation ||
-                            !commentsToAuthor.trim()
-                          }
-                          onClick={() =>
-                            setSubmissionDialogOpen(true)
-                          }
-                        >
-                          <LuSend className="mr-2 h-4 w-4" />
-                          Submit Review
-                        </Button>
                       </div>
-                    </div>
-                  </>
-                )}
+                    </>
+                  )}
 
                 {selectedReview.status === "submitted" && (
                   <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4">

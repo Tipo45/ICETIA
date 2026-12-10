@@ -221,9 +221,15 @@ export const acceptInvitation = mutation({
 
     const user = await ctx.db.get(userId);
 
-    if (!user || !user.email) {
+    if (!user) {
       throw new ConvexError(
         "Authenticated user account not found."
+      );
+    }
+
+    if (!user.email) {
+      throw new ConvexError(
+        "Authenticated user account does not have an email address."
       );
     }
 

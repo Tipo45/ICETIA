@@ -152,9 +152,10 @@ export default function RegistrationCategories() {
             </div>
           </div>
 
-          <Link
-            href="/registration/international-participants-registration"
-            className="group inline-flex shrink-0 items-center justify-center gap-2 bg-blue-600 px-5 py-3 text-xs font-bold text-white transition-colors hover:bg-blue-700"
+            <Link
+            // href="/registration/international-participants-registration"
+            href="#"
+            className="opacity-50 group inline-flex shrink-0 items-center justify-center gap-2 bg-blue-600 px-5 py-3 text-xs font-bold text-white transition-colors hover:bg-blue-700"
           >
             International Registration
             <LuArrowUpRight className="h-4 w-4 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
@@ -212,10 +213,6 @@ export default function RegistrationCategories() {
                         {item.price}
                       </p>
                     </div>
-
-                    <p className="mt-1 text-[10px] font-semibold uppercase tracking-widest text-emerald-600">
-                      Early Bird
-                    </p>
                   </div>
 
                   <Link
@@ -259,21 +256,15 @@ export default function RegistrationCategories() {
                   </th>
 
                   <th className="border border-slate-200 px-4 py-4 text-center font-semibold text-slate-900">
-                    Late Fee Author
-                    <br />
-                    (1 December, 2026)
+                    Late Author's Registration Fee
                   </th>
 
                   <th className="border border-slate-200 px-4 py-4 text-center font-semibold text-slate-900">
-                    Late Participant
-                    <br />
-                    (1 December, 2026)
+                    Late Participant's Registration Fee
                   </th>
 
                   <th className="border border-slate-200 px-4 py-4 text-center font-semibold text-slate-900">
-                    Late Fee Student
-                    <br />
-                    (1 December, 2026)
+                    Late Student's Registration Fee
                   </th>
                 </tr>
               </thead>
@@ -323,7 +314,7 @@ export default function RegistrationCategories() {
                   </td>
 
                   <td className="border border-slate-200 px-4 py-4 text-center text-slate-400">
-                    ₦ —
+                     —
                   </td>
 
                   <td className="border border-slate-200 px-4 py-4 text-center text-slate-600">
@@ -335,7 +326,7 @@ export default function RegistrationCategories() {
                   </td>
 
                   <td className="border border-slate-200 px-4 py-4 text-center text-slate-400">
-                    ₦ -
+                     —
                   </td>
                 </tr>
 
@@ -349,11 +340,11 @@ export default function RegistrationCategories() {
                   </td>
 
                   <td className="border border-slate-200 px-4 py-4 text-center text-slate-600">
-                    $ -
+                     —
                   </td>
 
                   <td className="border border-slate-200 px-4 py-4 text-center text-slate-600">
-                    $ -
+                     —
                   </td>
 
                   <td className="border border-slate-200 px-4 py-4 text-center text-slate-600">
@@ -361,11 +352,11 @@ export default function RegistrationCategories() {
                   </td>
 
                   <td className="border border-slate-200 px-4 py-4 text-center text-slate-600">
-                    $ -
+                     —
                   </td>
 
                   <td className="border border-slate-200 px-4 py-4 text-center text-slate-600">
-                    $ -
+                     —
                   </td>
                 </tr>
               </tbody>

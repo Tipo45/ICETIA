@@ -303,6 +303,7 @@ export default function EditorDashboard() {
         setMobileMenuOpen(false);
     };
 
+
     if (!isAuthenticated || isLoading) {
         return (
             <div className="flex min-h-screen items-center justify-center bg-[#07111f] text-white">
@@ -389,7 +390,7 @@ export default function EditorDashboard() {
                         disabled={isLoggingOut}
                         className="hover:text-red-600"
                     >
-                        {isLoggingOut ? "Logging out..." : <><LuLogOut size={17} /></>}
+                        {isLoggingOut ? <LuRefreshCw className="h-4 w-4 animate-spin" /> : <><LuLogOut size={17} /></>}
                     </Button>
                 </div>
             </div>

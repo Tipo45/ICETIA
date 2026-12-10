@@ -20,10 +20,6 @@ export const {
                 throw new Error("Unauthorized access.");
             }
 
-            if (user.status === "inactive") {
-                throw new Error("This account has been deactivated.");
-            }
-
             const allowedRoles = [
                 "super-admin",
                 "editor",

@@ -203,7 +203,7 @@ export default function AcceptedPapersPage() {
                         <div className="mt-8 flex flex-wrap justify-center gap-4">
 
                             <Link
-                                href="/registration/authors-registration"
+                                href="/conference/for-authors/call-for-papers"
                                 className="inline-flex items-center gap-2 bg-blue-600 px-7 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-blue-500"
                             >
                                 Submit a Paper

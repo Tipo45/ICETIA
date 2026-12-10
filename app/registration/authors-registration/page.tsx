@@ -588,7 +588,7 @@ export default function AuthorsRegistrationPage() {
                         </p>
                         <p className="mt-1 flex items-center gap-2 text-sm font-semibold">
                             <BsClockHistory className="text-blue-600" />
-                            31st March, 2027
+                            25th March, 2027
                         </p>
                     </div>
 
