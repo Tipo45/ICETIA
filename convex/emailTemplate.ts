@@ -292,8 +292,8 @@ export function reviewerInvite({
   role,
   token
 }: editorialInviteProps) {
-  // const invitationUrl = `https://icetiaconference.org/admin/accept-invitation?token=${encodeURIComponent(token)}`;
-    const invitationUrl = `https://icetia.vercel.app/admin/accept-invitation?token=${encodeURIComponent(token)}`;
+  const invitationUrl = `https://icetiaconference.org/admin/accept-invitation?token=${encodeURIComponent(token)}`;
+    // const invitationUrl = `https://icetia.vercel.app/admin/accept-invitation?token=${encodeURIComponent(token)}`;
 
   return `
   Dear ${name || "Colleague"},

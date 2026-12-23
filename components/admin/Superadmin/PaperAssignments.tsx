@@ -137,7 +137,7 @@ export default function PaperAssignments({
   const deleteAssignment = async (id: Id<"paperAssignments">) => {
     try {
       await handleDeleteAssignment({ assignmentId: id });
-      toast.success("Team member removed.");
+      toast.success("Assigment removed successfully.");
     } catch (error) {
       toast.error(getErrorMessage(error));
     }

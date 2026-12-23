@@ -12,16 +12,18 @@ import {
 import { MdOutlineEmail } from "react-icons/md"
 import { toast } from "sonner"
 import { useAuthActions } from "@convex-dev/auth/react"
-import { useConvexAuth } from "convex/react"
+import { useConvex, useConvexAuth } from "convex/react"
 import { useRouter } from "next/navigation"
 import VerifySuperAdminOtp from "@/components/admin/VerifySuperAdmin"
+import { api } from "@/convex/_generated/api"
 
 
 export default function SuperAdminLoginPage() {
 
     const router = useRouter();
     const { signIn } = useAuthActions();
-    const { isAuthenticated, isLoading } = useConvexAuth();
+    const convex = useConvex();
+    const { isLoading: authLoading, isAuthenticated } = useConvexAuth();
 
     const [email, setEmail] = useState("");
     const [showOtp, setShowOtp] = useState(false);
@@ -31,7 +33,7 @@ export default function SuperAdminLoginPage() {
 
     const [emailError, setEmailError] = useState("");
     const [emailTouched, setEmailTouched] = useState(false);
-    
+
 
 
     const validateEmail = (email: string): string | null => {
@@ -130,10 +132,44 @@ export default function SuperAdminLoginPage() {
     }, [resendCountdown]);
 
     useEffect(() => {
-        if (!isLoading && isAuthenticated) {
-            router.replace("/admin/login/super-admin");
+    if (authLoading || !isAuthenticated) return;
+
+    let cancelled = false;
+
+    const checkAuthenticatedSuperAdmin = async () => {
+        try {
+            const superAdmin = await convex.query(
+                api.registration.getCurrentAdmin
+            );
+
+            // Prevent actions if the component has unmounted
+            if (cancelled) return;
+
+            if (superAdmin?.id) {
+                const superAdminId = superAdmin.id.slice(0, 10);
+
+                router.replace(
+                    `/admin/super-admin/admin-${superAdminId}`
+                );
+            }
+
+        } catch (error) {
+            if (!cancelled) {
+                console.error(
+                    "Super Admin session check failed:",
+                    error
+                );
+            }
         }
-    }, [isAuthenticated, isLoading, router]);
+    };
+
+    checkAuthenticatedSuperAdmin();
+
+    return () => {
+        cancelled = true;
+    };
+
+}, [authLoading, isAuthenticated, convex, router]);
 
     return (
         <main className="min-h-screen bg-[#07111f] text-white">

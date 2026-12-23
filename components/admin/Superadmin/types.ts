@@ -73,3 +73,59 @@ export type Paper = {
     title: string;
 }
 
+export type PaperReview = {
+  _id: Id<"paperReviews">;
+  status:
+    | "pending"
+    | "accepted"
+    | "declined"
+    | "in_progress"
+    | "submitted";
+  recommendation?: Recommendation;
+  comments?: string;
+  confidentialComments?: string;
+};
+
+export type Page =
+  | "overview"
+  | "reviews"
+  | "notifications"
+  | "profile";
+
+
+
+export type ReviewStatus =
+  | "invited"
+  | "accepted"
+  | "in_progress"
+  | "submitted"
+  | "declined";
+
+export type Recommendation =
+  | "accept"
+  | "minor_revision"
+  | "major_revision"
+  | "reject";
+
+export type Review = {
+  _id: string;
+  title: string;
+  track: string;
+  paperId: string;
+  abstract: string;
+  author: string;
+  assignedDate: string;
+  deadline: string;
+  status: ReviewStatus;
+  fileUrl?: string;
+  recommendation?: Recommendation;
+  commentsToAuthor?: string;
+  confidentialComments?: string;
+};
+
+export type AssignmentStatus =
+  | "assigned"
+  | "editor_assigned"
+  | "under_review"
+  | "reviews_completed"
+  | "completed";

@@ -442,9 +442,9 @@ export const getParticipants = query({
             p => p.category === "author" || p.paymentStatus !== "pending"
         );
 
-        // participants = participants.filter(
-        //     p => p.paymentStatus !== "pending"
-        // );
+        participants = participants.filter(
+            p => p.paymentStatus !== "pending"
+        );
 
         if (args.search) {
             const search = args.search.toLowerCase();
@@ -1591,6 +1591,15 @@ export const handleSaveAssignment = mutation({
                 editorDeadline: args.editorDeadline,
             }
         );
+
+        for (const reviewerId of reviewerIds) {
+            await ctx.db.insert("paperReviews", {
+                assignmentId,
+                paperSource: args.paperSource,
+                reviewerId,
+                status: "pending",
+            });
+        }
 
         await logActivity(ctx, {
             adminId: userId,

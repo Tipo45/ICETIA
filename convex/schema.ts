@@ -240,7 +240,11 @@ export default defineSchema({
         comments: v.optional(v.string()),
         confidentialComments: v.optional(v.string()),
     }).index("by_reviewer", ["reviewerId"])
-        .index("by_assignment", ["assignmentId"]),
+        .index("by_assignment", ["assignmentId"])
+        .index("by_assignment_reviewer", [
+            "assignmentId",
+            "reviewerId",
+        ]),
 
     editorialDecisions: defineTable({
         paperId: v.id("submittedPapers"),

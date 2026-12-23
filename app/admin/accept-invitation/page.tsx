@@ -106,11 +106,11 @@ export default function AcceptInvitationPage() {
 
                 const result = await acceptInvitation({ token });
 
-                const userId = (result.userId).slice(0, 10);
-
                 if (!result.success || !result.userId) {
                     throw new Error("Account activation was unsuccessful.");
                 }
+
+                const userId = (result.userId).slice(0, 10);
 
                 toast.success("Your account has been created successfully!");
 

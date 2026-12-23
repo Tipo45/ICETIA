@@ -156,7 +156,7 @@ export default function SuperAdminPage() {
         });
 
         toast.success(
-          `${memberRole === "editor" ? "Editor" : "Reviewer"} added.`
+          `${memberRole === "editor" ? "Editor" : "Reviewer"} invited.`
         );
       }
 
@@ -410,7 +410,7 @@ export default function SuperAdminPage() {
         submittedPaperId: selectedPaper.submittedPaperId,
         editorId: selectedEditorId,
         reviewerIds: selectedReviewerIds,
-        status: editingAssignment?.status ?? "assigned" as const,
+        status: editingAssignment?.status ?? "under_review" as const,
         reviewDeadline,
       };
 

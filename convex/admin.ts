@@ -211,7 +211,10 @@ export const acceptInvitation = mutation({
   },
 
   handler: async (ctx, args) => {
+     console.log("1. Starting invitation acceptance");
+
     const userId = await getAuthUserId(ctx);
+    console.log("2. Authenticated user:", !!userId);
 
     if (!userId) {
       throw new ConvexError(
@@ -220,6 +223,7 @@ export const acceptInvitation = mutation({
     }
 
     const user = await ctx.db.get(userId);
+    console.log("3. User retrieved:", !!user);
 
     if (!user) {
       throw new ConvexError(
@@ -233,7 +237,10 @@ export const acceptInvitation = mutation({
       );
     }
 
+    const startHash = Date.now();
     const tokenHash = await hashToken(args.token);
+
+    console.log("4. Token hashed in:", Date.now() - startHash, "ms");
 
     const invitation = await ctx.db
       .query("adminInvitations")
@@ -241,6 +248,8 @@ export const acceptInvitation = mutation({
         q.eq("tokenHash", tokenHash)
       )
       .unique();
+
+      console.log("5. Invitation retrieved:", !!invitation);
 
     if (
       !invitation ||
@@ -286,6 +295,26 @@ export const acceptInvitation = mutation({
       userId,
       role: invitation.role,
     };
+  },
+});
+
+export const cancelInvitation = mutation({
+  args: {
+    invitationId: v.id("adminInvitations"),
+  },
+
+  handler: async (ctx, args) => {
+    await requireSuperAdmin(ctx);
+
+    const invitation = await ctx.db.get(args.invitationId);
+
+    if (!invitation) {
+      throw new ConvexError("Invitation not found.");
+    }
+
+    await ctx.db.delete(args.invitationId);
+
+    return { success: true };
   },
 });
 
@@ -426,5 +455,120 @@ export const deleteTeamMember = action({
     );
 
     return { success: true };
+  },
+});
+
+export const getMyReviewerAssignments = query({
+  args: {},
+
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("You must be logged in.");
+    }
+
+    const reviewer = await ctx.db.get(userId);
+
+    if (
+      !reviewer ||
+      reviewer.role !== "reviewer" ||
+      reviewer.status !== "active"
+    ) {
+      throw new ConvexError(
+        "You are not authorized to access reviewer assignments."
+      );
+    }
+
+    // Get all assignments
+    const assignments = await ctx.db
+      .query("paperAssignments")
+      .collect();
+
+    // Keep assignments belonging to this reviewer
+    const reviewerAssignments = assignments.filter(
+      (assignment) => assignment.reviewerIds.includes(userId)
+    );
+
+    // Retrieve the actual paper details for each assignment
+    const results = await Promise.all(
+      reviewerAssignments.map(async (assignment) => {
+        let paper = null;
+
+        if (assignment.paperSource === "registration") {
+          if (assignment.registrationId) {
+            const registration = await ctx.db.get(
+              assignment.registrationId
+            );
+
+            if (registration) {
+              paper = {
+                paperTitle: registration.paperTitle,
+                paperTrack: registration.paperTrack,
+                paperUrl: registration.paperFileId
+                  ? await ctx.storage.getUrl(registration.paperFileId)
+                  : null,
+                source: "registration" as const,
+              };
+            }
+          }
+        }
+
+        if (assignment.paperSource === "call-for-papers") {
+          if (assignment.submittedPaperId) {
+            const submittedPaper = await ctx.db.get(
+              assignment.submittedPaperId
+            );
+
+            if (submittedPaper) {
+              paper = {
+                paperTitle: submittedPaper.paperTitle,
+                paperTrack: submittedPaper.paperTrack,
+                abstract: submittedPaper.abstract ?? "",
+                paperUrl: submittedPaper.paperFileId
+                  ? await ctx.storage.getUrl(submittedPaper.paperFileId)
+                  : null,
+                source: "call-for-papers" as const,
+              };
+            }
+          }
+        }
+
+        const review = await ctx.db
+          .query("paperReviews")
+          .withIndex("by_assignment_reviewer", (q) =>
+            q
+              .eq("assignmentId", assignment._id)
+              .eq("reviewerId", userId)
+          )
+          .unique();
+
+        return {
+          ...assignment,
+
+          paper,
+
+          review: review
+            ? {
+              _id: review._id,
+              status: review.status,
+              recommendation: review.recommendation,
+              comments: review.comments,
+              confidentialComments:
+                review.confidentialComments,
+            }
+            : null,
+
+          // Assignment-level review progress
+          isPendingReview:
+            assignment.status !== "reviews_completed" &&
+            assignment.status !== "completed",
+        };
+      })
+    );
+
+    return results.sort(
+      (a, b) => b._creationTime - a._creationTime
+    );
   },
 });

@@ -71,6 +71,7 @@ export default function EditorsAndReviewers({ assignments, openAddMember, editin
     });
     const updateTeamMemberStatus = useMutation(api.registration.toggleTeamMemberStatus);
     const deleteTeamMember = useAction(api.admin.deleteTeamMember);
+    const cancelInvitation = useMutation(api.admin.cancelInvitation);
 
     const teamMember = viewTeamMembers ?? [];
 
@@ -111,6 +112,12 @@ export default function EditorsAndReviewers({ assignments, openAddMember, editin
                 });
 
                 toast.success("Team member removed.");
+            } else {
+                await cancelInvitation({
+                    invitationId: member.id as Id<"adminInvitations">,
+                });
+
+                toast.success("Invitation cancelled.");
             }
         } catch (error) {
             toast.error(getErrorMessage(error));
@@ -304,7 +311,7 @@ export default function EditorsAndReviewers({ assignments, openAddMember, editin
                                                         </DropdownMenuTrigger>
 
                                                         <DropdownMenuContent align="end">
-                                                            {member.memberType === "user" ? (
+                                                            {member.memberType === "user" && (
                                                                 <>
                                                                     <DropdownMenuItem
                                                                         onClick={() => openEditMember(member)}
@@ -318,12 +325,6 @@ export default function EditorsAndReviewers({ assignments, openAddMember, editin
                                                                         {member.status === "active" ? "Deactivate" : "Activate"}
                                                                     </DropdownMenuItem>
                                                                 </>
-                                                            ) : (
-                                                                <DropdownMenuItem
-                                                                // onClick={() => resendInvitation(member.id)}
-                                                                >
-                                                                    Resend invitation
-                                                                </DropdownMenuItem>
                                                             )}
 
                                                             <DropdownMenuItem

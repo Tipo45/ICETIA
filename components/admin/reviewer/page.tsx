@@ -38,166 +38,12 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { LuArrowDownToLine, LuArrowUpRight, LuBell, LuBookOpen, LuCalendarDays, LuCheck, LuChevronRight, LuCircleAlert, LuCircleCheck, LuClipboardCheck, LuClock3, LuEye, LuFileText, LuLayoutDashboard, LuLogOut, LuMenu, LuRefreshCw, LuSearch, LuSend, LuShieldCheck, LuUser, LuUserRound, LuUsers, LuX } from "react-icons/lu";
-import { useConvexAuth, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useRouter } from "next/navigation";
 import { api } from "@/convex/_generated/api";
-
-type Page =
-  | "overview"
-  | "reviews"
-  | "notifications"
-  | "profile";
-
-type ReviewStatus =
-  | "invited"
-  | "accepted"
-  | "in_progress"
-  | "submitted"
-  | "declined";
-
-type Recommendation =
-  | "accept"
-  | "minor_revision"
-  | "major_revision"
-  | "reject";
-
-type Review = {
-  _id: string;
-  title: string;
-  track: string;
-  paperId: string;
-  abstract: string;
-  author: string;
-  assignedDate: string;
-  deadline: string;
-  status: ReviewStatus;
-  fileUrl?: string;
-  recommendation?: Recommendation;
-  commentsToAuthor?: string;
-  confidentialComments?: string;
-};
-
-type Notification = {
-  id: string;
-  title: string;
-  message: string;
-  date: string;
-  read: boolean;
-  type: "invitation" | "deadline" | "update";
-};
-
-const initialReviews: Review[] = [
-  {
-    _id: "REV-001",
-    title: "A Machine Learning Framework for Predictive Healthcare Analytics",
-    track: "Artificial Intelligence & Machine Learning",
-    paperId: "ICETIA-2027-001",
-    abstract:
-      "This paper proposes a machine learning framework for predictive healthcare analytics. It explores the application of supervised learning techniques to patient data for early detection of potential health conditions. The study evaluates model performance using accuracy, precision, recall and F1-score.",
-    author: "Anonymous Author",
-    assignedDate: "12 Nov 2026",
-    deadline: "10 Dec 2026",
-    status: "in_progress",
-    fileUrl: "#",
-  },
-  {
-    _id: "REV-002",
-    title: "Secure Cloud Computing Architecture for Smart Environments",
-    track: "Cybersecurity, Privacy and Digital Trust",
-    paperId: "ICETIA-2027-014",
-    abstract:
-      "This study presents a secure cloud computing architecture designed for smart environments. The proposed model combines access control, encryption and continuous monitoring to improve data protection.",
-    author: "Anonymous Author",
-    assignedDate: "15 Nov 2026",
-    deadline: "05 Dec 2026",
-    status: "accepted",
-    fileUrl: "#",
-  },
-  {
-    _id: "REV-003",
-    title: "Internet of Things-Based Monitoring System for Smart Agriculture",
-    track: "Internet of Things and Smart Systems",
-    paperId: "ICETIA-2027-026",
-    abstract:
-      "The research investigates an IoT-based agricultural monitoring system using connected sensors to collect environmental data and support informed farming decisions.",
-    author: "Anonymous Author",
-    assignedDate: "18 Nov 2026",
-    deadline: "15 Dec 2026",
-    status: "invited",
-    fileUrl: "#",
-  },
-  {
-    _id: "REV-004",
-    title: "A Comparative Study of Deep Learning Models for Image Classification",
-    track: "Artificial Intelligence & Machine Learning",
-    paperId: "ICETIA-2027-032",
-    abstract:
-      "This paper compares selected deep learning architectures for image classification tasks, with emphasis on model accuracy, computational cost and generalisation.",
-    author: "Anonymous Author",
-    assignedDate: "08 Nov 2026",
-    deadline: "20 Nov 2026",
-    status: "submitted",
-    recommendation: "minor_revision",
-    fileUrl: "#",
-  },
-];
-
-const initialNotifications: Notification[] = [
-  {
-    id: "N-001",
-    title: "New review invitation",
-    message:
-      "You have been invited to review ICETIA-2027-026.",
-    date: "18 Nov 2026",
-    read: false,
-    type: "invitation",
-  },
-  {
-    id: "N-002",
-    title: "Review deadline approaching",
-    message:
-      "Your review for ICETIA-2027-001 is due soon.",
-    date: "20 Nov 2026",
-    read: false,
-    type: "deadline",
-  },
-  {
-    id: "N-003",
-    title: "Review submitted successfully",
-    message:
-      "Your review for ICETIA-2027-032 has been recorded.",
-    date: "19 Nov 2026",
-    read: true,
-    type: "update",
-  },
-];
-
-const statusConfig: Record<
-  ReviewStatus,
-  { label: string; className: string }
-> = {
-  invited: {
-    label: "Invitation pending",
-    className: "bg-amber-50 text-amber-700 border-amber-200",
-  },
-  accepted: {
-    label: "Accepted",
-    className: "bg-blue-50 text-blue-700 border-blue-200",
-  },
-  in_progress: {
-    label: "In progress",
-    className: "bg-violet-50 text-violet-700 border-violet-200",
-  },
-  submitted: {
-    label: "Submitted",
-    className: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  },
-  declined: {
-    label: "Declined",
-    className: "bg-red-50 text-red-700 border-red-200",
-  },
-};
+import { toast } from "sonner";
+import { AssignmentStatus, Page, PaperReview, Recommendation, Review } from "../Superadmin/types";
 
 const navItems: {
   id: Page;
@@ -206,7 +52,6 @@ const navItems: {
 }[] = [
     { id: "overview", label: "Overview", icon: LuLayoutDashboard },
     { id: "reviews", label: "My Reviews", icon: LuFileText },
-    { id: "notifications", label: "Notifications", icon: LuBell },
     { id: "profile", label: "My Profile", icon: LuUser },
   ];
 
@@ -217,16 +62,19 @@ export default function ReviewerDashboardPage() {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const router = useRouter();
   const reviewer = useQuery(api.registration.getCurrentReviewer);
+  const assignments = useQuery(api.admin.getMyReviewerAssignments);
+  type ReviewerAssignment =
+    NonNullable<typeof assignments>[number];
   const [activePage, setActivePage] = useState<Page>("overview");
-  const [reviews, setReviews] = useState(initialReviews);
-  const [notifications, setNotifications] =
-    useState(initialNotifications);
+  const [reviews, setReviews] = useState("");
+  const [selectedAssignment, setSelectedAssignment] =
+    useState<ReviewerAssignment | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
   const [selectedReview, setSelectedReview] =
-    useState<Review | null>(null);
+    useState<PaperReview | null>(null);
 
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
   const [submissionDialogOpen, setSubmissionDialogOpen] =
@@ -240,116 +88,90 @@ export default function ReviewerDashboardPage() {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const stats = useMemo(() => {
-    return {
-      assigned: reviews.filter(
-        (review) =>
-          review.status !== "declined"
-      ).length,
-      pending: reviews.filter(
-        (review) =>
-          ["invited", "accepted", "in_progress"].includes(
-            review.status
-          )
-      ).length,
-      submitted: reviews.filter(
-        (review) => review.status === "submitted"
-      ).length,
-      invitations: reviews.filter(
-        (review) => review.status === "invited"
-      ).length,
-    };
-  }, [reviews]);
+  const stats = {
+    pending: assignments?.filter(
+      (a) => a.status === "under_review"
+    ).length ?? 0,
+
+    submitted: assignments?.filter(
+      (a) =>
+        a.status === "reviews_completed" ||
+        a.status === "completed"
+    ).length ?? 0,
+
+    invitations: 0,
+  };
 
   const filteredReviews = useMemo(() => {
-    return reviews.filter((review) => {
+    return (assignments ?? []).filter((assignment) => {
+      const search = searchQuery.toLowerCase();
+
       const matchesSearch =
-        review.title
+        (assignment.paper?.paperTitle ?? "")
           .toLowerCase()
-          .includes(searchQuery.toLowerCase()) ||
-        review.paperId
+          .includes(search) ||
+        (assignment._id ?? "")
           .toLowerCase()
-          .includes(searchQuery.toLowerCase()) ||
-        review.track
+          .includes(search) ||
+        (assignment.paper?.paperTrack ?? "")
           .toLowerCase()
-          .includes(searchQuery.toLowerCase());
+          .includes(search);
 
       const matchesStatus =
         statusFilter === "all" ||
-        review.status === statusFilter;
+        assignment.review?.status === statusFilter;
 
       return matchesSearch && matchesStatus;
     });
-  }, [reviews, searchQuery, statusFilter]);
+  }, [assignments, searchQuery, statusFilter]);
 
-  const unreadCount = notifications.filter(
-    (notification) => !notification.read
-  ).length;
+  const openReview = (assignment: ReviewerAssignment) => {
+    console.log("Selected assignment:", assignment);
+    console.log("Individual review:", assignment.review);
+    setSelectedAssignment(assignment);
+    setSelectedReview(assignment.review ?? null);
 
-  const openReview = (review: Review) => {
-    setSelectedReview(review);
-    setRecommendation(review.recommendation ?? "");
-    setCommentsToAuthor(review.commentsToAuthor ?? "");
-    setConfidentialComments(
-      review.confidentialComments ?? ""
+    setRecommendation(
+      assignment.review?.recommendation ?? ""
     );
+
+    setCommentsToAuthor(
+      assignment.review?.comments ?? ""
+    );
+
+    setConfidentialComments(
+      assignment.review?.confidentialComments ?? ""
+    );
+
     setReviewDialogOpen(true);
   };
 
-  const updateReviewStatus = (
-    reviewId: string,
-    status: ReviewStatus
-  ) => {
-    setReviews((previous) =>
-      previous.map((review) =>
-        review._id === reviewId
-          ? { ...review, status }
-          : review
-      )
-    );
-  };
+  const submitReview = useMutation(api.editorial.updateReviewStatus);
 
-  const handleAcceptInvitation = (review: Review) => {
-    updateReviewStatus(review._id, "accepted");
-    setSelectedReview({
-      ...review,
-      status: "accepted",
-    });
-  };
+  const handleSaveReview = async () => {
+    if (!selectedReview || !recommendation) {
+      console.log("Validation failed");
+      return;
+    }
 
-  const handleDeclineInvitation = (review: Review) => {
-    updateReviewStatus(review._id, "declined");
-    setReviewDialogOpen(false);
-  };
+    try {
 
-  const handleSaveReview = () => {
-    if (!selectedReview || !recommendation) return;
+      await submitReview({
+        reviewId: selectedReview._id,
+        status: "submitted",
+        recommendation,
+        comments: commentsToAuthor,
+        confidentialComments,
+      });
 
-    setReviews((previous) =>
-      previous.map((review) =>
-        review._id === selectedReview._id
-          ? {
-            ...review,
-            status: "submitted",
-            recommendation,
-            commentsToAuthor,
-            confidentialComments,
-          }
-          : review
-      )
-    );
+      setReviewDialogOpen(false);
+      setSubmissionDialogOpen(false);
 
-    setReviewDialogOpen(false);
-    setSubmissionDialogOpen(false);
-  };
-
-  const markAllNotificationsRead = () => {
-    setNotifications((previous) =>
-      previous.map((notification) => ({
-        ...notification,
-        read: true,
-      }))
-    );
+      toast.success("Your review has been submitted successfully.");
+    } catch (error) {
+      console.error("Error submitting review:", error);
+      toast.error("Failed to submit review. Please try again.");
+    }
   };
 
   const navigate = (page: Page) => {
@@ -357,13 +179,19 @@ export default function ReviewerDashboardPage() {
     setMobileMenuOpen(false);
   };
 
+  const initials = (reviewer?.name ?? "")
+    .split(" ")
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase();
+
   const handleLogout = async () => {
     try {
       setIsLoggingOut(true);
 
       await signOut();
 
-      router.replace("/admin/login/editor");
+      router.replace("/admin/login/reviewer");
       router.refresh();
     } catch (error) {
       console.error("Logout failed:", error);
@@ -371,6 +199,7 @@ export default function ReviewerDashboardPage() {
       setIsLoggingOut(false);
     }
   };
+
 
   const Sidebar = () => (
     <div className="flex h-full flex-col bg-[#071B33] text-white">
@@ -409,13 +238,6 @@ export default function ReviewerDashboardPage() {
                   <Icon className="h-4 w-4" />
                   {item.label}
                 </span>
-
-                {item.id === "notifications" &&
-                  unreadCount > 0 && (
-                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
-                      {unreadCount}
-                    </span>
-                  )}
               </button>
             );
           })}
@@ -426,14 +248,14 @@ export default function ReviewerDashboardPage() {
         <div className="mb-4 flex items-center gap-3 rounded-lg bg-white/5 p-3">
           <Avatar className="h-9 w-9">
             <AvatarFallback className="bg-cyan-500 text-white">
-              RV
+              {initials}
             </AvatarFallback>
           </Avatar>
           <div className="min-w-0">
             <p className="truncate text-sm font-medium">
               {reviewer?.name ?? "Reviewer Account"}
             </p>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-400 break-all">
               {reviewer?.email ?? "Loading..."}
             </p>
           </div>
@@ -510,20 +332,35 @@ export default function ReviewerDashboardPage() {
   const StatusBadge = ({
     status,
   }: {
-    status: ReviewStatus;
-  }) => (
-    <Badge
-      variant="outline"
-      className={statusConfig[status].className}
-    >
-      {statusConfig[status].label}
-    </Badge>
-  );
+    status: AssignmentStatus;
+  }) => {
+    const styles: Record<AssignmentStatus, string> = {
+      assigned: "bg-blue-50 text-blue-700",
+      editor_assigned: "bg-indigo-50 text-indigo-700",
+      under_review: "bg-amber-50 text-amber-700",
+      reviews_completed: "bg-emerald-50 text-emerald-700",
+      completed: "bg-green-50 text-green-700",
+    };
+
+    const labels: Record<AssignmentStatus, string> = {
+      assigned: "Assigned",
+      editor_assigned: "Editor Assigned",
+      under_review: "Under Review",
+      reviews_completed: "Reviews Completed",
+      completed: "Completed",
+    };
+
+    return (
+      <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${styles[status]}`}>
+        {labels[status]}
+      </span>
+    );
+  };
 
   const ReviewTable = ({
     items,
   }: {
-    items: Review[];
+    items: ReviewerAssignment[];
   }) => (
     <div className="overflow-x-auto">
       <table className="w-full min-w-190 text-left text-sm">
@@ -540,47 +377,9 @@ export default function ReviewerDashboardPage() {
         </thead>
 
         <tbody className="divide-y divide-slate-100">
-          {items.map((review) => (
-            <tr
-              key={review._id}
-              className="transition hover:bg-slate-50/70"
-            >
-              <td className="max-w-[320px] px-5 py-4">
-                <p className="line-clamp-2 font-semibold text-slate-800">
-                  {review.title}
-                </p>
-                <p className="mt-1 text-xs text-slate-400">
-                  {review.paperId}
-                </p>
-              </td>
 
-              <td className="max-w-45 px-5 py-4 text-xs text-slate-600">
-                {review.track}
-              </td>
 
-              <td className="whitespace-nowrap px-5 py-4 text-xs text-slate-600">
-                {review.deadline}
-              </td>
-
-              <td className="px-5 py-4">
-                <StatusBadge status={review.status} />
-              </td>
-
-              <td className="px-5 py-4 text-right">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => openReview(review)}
-                  className="gap-2"
-                >
-                  View
-                  <LuChevronRight className="h-3.5 w-3.5" />
-                </Button>
-              </td>
-            </tr>
-          ))}
-
-          {items.length === 0 && (
+          {items.length === 0 ? (
             <tr>
               <td
                 colSpan={5}
@@ -589,6 +388,49 @@ export default function ReviewerDashboardPage() {
                 No reviews match your search.
               </td>
             </tr>
+          ) : (
+            assignments?.map((assignment) => (
+              <tr
+                key={assignment._id}
+                className="transition hover:bg-slate-50/70"
+              >
+                <td className="max-w-[320px] px-5 py-4">
+                  <p className="line-clamp-2 font-semibold text-slate-800">
+                    {assignment.paper?.paperTitle}
+                  </p>
+                </td>
+
+                <td className="max-w-45 px-5 py-4 text-xs text-slate-600">
+                  {assignment.paper?.paperTrack}
+                </td>
+
+                <td className="whitespace-nowrap px-5 py-4 text-xs text-slate-600">
+                  {assignment.reviewDeadline
+                    ? new Date(assignment.reviewDeadline).toLocaleDateString("en-GB", {
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                    })
+                    : "N/A"}
+                </td>
+
+                <td className="px-5 py-4">
+                  <StatusBadge status={assignment.status} />
+                </td>
+
+                <td className="px-5 py-4 text-right">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => openReview(assignment)}
+                    className="gap-2"
+                  >
+                    View
+                    <LuChevronRight className="h-3.5 w-3.5" />
+                  </Button>
+                </td>
+              </tr>
+            ))
           )}
         </tbody>
       </table>
@@ -602,36 +444,43 @@ export default function ReviewerDashboardPage() {
         description="Manage your manuscript assignments and review submissions."
       />
 
-      <div className="grid gap-4 tablet:grid-cols-2 2xl:grid-cols-4">
-        <StatCard
-          title="Assigned Papers"
-          value={stats.assigned}
-          description="Your active assignments"
-          icon={LuFileText}
-          iconClass="bg-blue-50 text-blue-600"
-        />
-        <StatCard
-          title="Pending Reviews"
-          value={stats.pending}
-          description="Awaiting your action"
-          icon={LuClock3}
-          iconClass="bg-amber-50 text-amber-600"
-        />
-        <StatCard
-          title="Submitted Reviews"
-          value={stats.submitted}
-          description="Successfully completed"
-          icon={LuCircleCheck}
-          iconClass="bg-emerald-50 text-emerald-600"
-        />
-        <StatCard
-          title="New Invitations"
-          value={stats.invitations}
-          description="Awaiting your response"
-          icon={LuCircleAlert}
-          iconClass="bg-violet-50 text-violet-600"
-        />
-      </div>
+      {assignments === undefined ?
+        (<p>Loading assignments...</p>)
+        : assignments.length === 0 ?
+          (
+            <p>No papers have been assigned to you yet.</p>
+          ) :
+          (
+            <div className="grid gap-4 tablet:grid-cols-2 2xl:grid-cols-3">
+              <StatCard
+                title="Assigned Papers"
+                value={assignments.length}
+                description="Your active assignments"
+                icon={LuFileText}
+                iconClass="bg-blue-50 text-blue-600"
+              />
+              <StatCard
+                title="Pending Reviews"
+                value={stats.pending}
+                description="Awaiting your action"
+                icon={LuClock3}
+                iconClass="bg-amber-50 text-amber-600"
+              />
+              <StatCard
+                title="Submitted Reviews"
+                value={stats.submitted}
+                description="Successfully completed"
+                icon={LuCircleCheck}
+                iconClass="bg-emerald-50 text-emerald-600"
+              />
+              {/* <StatCard
+                title="New Invitations"
+                value={stats.invitations}
+                description="Awaiting your response"
+                icon={LuCircleAlert}
+                iconClass="bg-violet-50 text-violet-600"
+              /> */}
+            </div>)}
 
       <div className="mt-7 grid gap-6 2xl:grid-cols-3">
         <Card className="2xl:col-span-2">
@@ -655,7 +504,7 @@ export default function ReviewerDashboardPage() {
             </Button>
           </CardHeader>
           <CardContent className="p-0">
-            <ReviewTable items={reviews.slice(0, 3)} />
+            <ReviewTable items={assignments?.slice(0, 3) ?? []} />
           </CardContent>
         </Card>
 
@@ -669,24 +518,6 @@ export default function ReviewerDashboardPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
-            <div>
-              <div className="mb-2 flex justify-between text-sm">
-                <span className="text-slate-600">
-                  Submitted
-                </span>
-                <span className="font-semibold text-slate-800">
-                  {stats.submitted} / {stats.assigned}
-                </span>
-              </div>
-              {/* <Progress
-                value={
-                  stats.assigned
-                    ? (stats.submitted / stats.assigned) * 100
-                    : 0
-                }
-                className="h-2"
-              /> */}
-            </div>
 
             <Separator />
 
@@ -739,13 +570,12 @@ export default function ReviewerDashboardPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          {reviews
-            .filter((review) =>
-              ["accepted", "in_progress"].includes(review.status)
-            )
-            .map((review) => (
+          {(assignments ?? []).filter((assignment) =>
+            ["accepted", "in_progress"].includes(assignment.status)
+          )
+            .map((assignment) => (
               <div
-                key={review._id}
+                key={assignment._id}
                 className="flex flex-col gap-3 rounded-lg border border-slate-100 p-4 tablet:flex-row tablet:items-center tablet:justify-between"
               >
                 <div className="flex items-start gap-3">
@@ -754,17 +584,24 @@ export default function ReviewerDashboardPage() {
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-slate-800">
-                      {review.title}
+                      {assignment.paper?.paperTitle}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      Deadline: {review.deadline}
+                      Deadline: {assignment.reviewDeadline
+                        ? new Date(assignment.reviewDeadline).toLocaleDateString("en-GB", {
+                          day: "2-digit",
+                          month: "2-digit",
+                          year: "numeric"
+                        })
+                        : "N/A"
+                      }
                     </p>
                   </div>
                 </div>
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => openReview(review)}
+                  onClick={() => openReview(assignment)}
                 >
                   Continue review
                 </Button>
@@ -851,91 +688,6 @@ export default function ReviewerDashboardPage() {
     </>
   );
 
-  const renderNotifications = () => (
-    <>
-      <PageHeader
-        title="Notifications"
-        description="Stay updated on review invitations and important deadlines."
-      />
-
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div>
-            <CardTitle className="text-base">
-              Recent Notifications
-            </CardTitle>
-            <CardDescription>
-              {unreadCount} unread notification(s)
-            </CardDescription>
-          </div>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={markAllNotificationsRead}
-          >
-            <LuCheck className="mr-2 h-4 w-4" />
-            Mark all as read
-          </Button>
-        </CardHeader>
-
-        <CardContent className="space-y-3">
-          {notifications.map((notification) => (
-            <button
-              key={notification.id}
-              onClick={() =>
-                setNotifications((previous) =>
-                  previous.map((item) =>
-                    item.id === notification.id
-                      ? { ...item, read: true }
-                      : item
-                  )
-                )
-              }
-              className={`flex w-full gap-4 rounded-xl border p-4 text-left transition hover:bg-slate-50 ${notification.read
-                ? "border-slate-100 bg-white"
-                : "border-cyan-100 bg-cyan-50/50"
-                }`}
-            >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-cyan-700 shadow-sm">
-                {notification.type === "invitation" ? (
-                  <LuFileText className="h-5 w-5" />
-                ) : notification.type === "deadline" ? (
-                  <LuClock3 className="h-5 w-5" />
-                ) : (
-                  <LuCircleCheck className="h-5 w-5" />
-                )}
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-slate-800">
-                    {notification.title}
-                  </p>
-                  {!notification.read && (
-                    <span className="h-2 w-2 rounded-full bg-cyan-500" />
-                  )}
-                </div>
-                <p className="mt-1 text-sm text-slate-600">
-                  {notification.message}
-                </p>
-                <p className="mt-2 text-xs text-slate-400">
-                  {notification.date}
-                </p>
-              </div>
-            </button>
-          ))}
-
-          {notifications.length === 0 && (
-            <p className="py-12 text-center text-sm text-slate-500">
-              You have no notifications.
-            </p>
-          )}
-        </CardContent>
-      </Card>
-    </>
-  );
-
   const renderProfile = () => (
     <>
       <PageHeader
@@ -944,25 +696,6 @@ export default function ReviewerDashboardPage() {
       />
 
       <div className="grid gap-6 2xl:grid-cols-3">
-        <Card className="2xl:col-span-1">
-          <CardContent className="flex flex-col items-center p-8 text-center">
-            <Avatar className="h-24 w-24">
-              <AvatarFallback className="bg-[#071B33] text-2xl text-white">
-                RV
-              </AvatarFallback>
-            </Avatar>
-            <h2 className="mt-4 text-lg font-bold text-slate-900">
-              Reviewer Account
-            </h2>
-            <p className="text-sm text-slate-500">
-              reviewer@example.com
-            </p>
-            <Badge className="mt-4 bg-cyan-50 text-cyan-700 hover:bg-cyan-50">
-              <LuShieldCheck className="mr-1 h-3.5 w-3.5" />
-              Reviewer
-            </Badge>
-          </CardContent>
-        </Card>
 
         <Card className="2xl:col-span-2">
           <CardHeader>
@@ -979,7 +712,7 @@ export default function ReviewerDashboardPage() {
                 Full name
               </Label>
               <p className="mt-2 text-sm font-medium">
-                Reviewer Account
+                {reviewer?.name ?? "Loading..."}
               </p>
             </div>
             <div>
@@ -987,15 +720,15 @@ export default function ReviewerDashboardPage() {
                 Email address
               </Label>
               <p className="mt-2 text-sm font-medium">
-                reviewer@example.com
+                {reviewer?.email ?? "Loading..."}
               </p>
             </div>
             <div>
               <Label className="text-xs text-slate-500">
                 Account role
               </Label>
-              <p className="mt-2 text-sm font-medium">
-                Reviewer
+              <p className="mt-2 text-sm font-medium capitalize">
+                {reviewer?.role ?? "Loading..."}
               </p>
             </div>
             <div>
@@ -1071,18 +804,6 @@ export default function ReviewerDashboardPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="relative"
-              onClick={() => navigate("notifications")}
-            >
-              <LuBell className="h-5 w-5 text-slate-600" />
-              {unreadCount > 0 && (
-                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500" />
-              )}
-            </Button>
-
             <Separator
               orientation="vertical"
               className="h-7"
@@ -1091,7 +812,7 @@ export default function ReviewerDashboardPage() {
             <div className="hidden items-center gap-2 tablet:flex">
               <Avatar className="h-8 w-8">
                 <AvatarFallback className="bg-cyan-100 text-xs text-cyan-800">
-                  RV
+                  {initials}
                 </AvatarFallback>
               </Avatar>
               <div>
@@ -1099,7 +820,7 @@ export default function ReviewerDashboardPage() {
                   Reviewer
                 </p>
                 <p className="text-[10px] text-slate-500">
-                  Reviewer account
+                  {reviewer?.name ?? "Loading..."}
                 </p>
               </div>
             </div>
@@ -1109,8 +830,6 @@ export default function ReviewerDashboardPage() {
         <main className="mx-auto max-w-[1600px] p-4 tablet:p-7">
           {activePage === "overview" && renderOverview()}
           {activePage === "reviews" && renderReviews()}
-          {activePage === "notifications" &&
-            renderNotifications()}
           {activePage === "profile" && renderProfile()}
         </main>
       </div>
@@ -1120,22 +839,19 @@ export default function ReviewerDashboardPage() {
         onOpenChange={setReviewDialogOpen}
       >
         <DialogContent className="max-h-[90vh] overflow-y-auto tablet:max-w-3xl">
-          {selectedReview && (
+          {selectedAssignment && (
             <>
               <DialogHeader>
                 <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <Badge variant="outline">
-                    {selectedReview.paperId}
-                  </Badge>
-                  <StatusBadge status={selectedReview.status} />
+                  {/* <StatusBadge status={selectedReview.status} /> */}
                 </div>
 
                 <DialogTitle className="text-left text-lg leading-relaxed">
-                  {selectedReview.title}
+                  {selectedAssignment.paper?.paperTitle}
                 </DialogTitle>
 
                 <DialogDescription className="text-left">
-                  {selectedReview.track}
+                  {selectedAssignment.paper?.paperTrack}
                 </DialogDescription>
               </DialogHeader>
 
@@ -1146,7 +862,13 @@ export default function ReviewerDashboardPage() {
                       Assigned date
                     </p>
                     <p className="mt-1 text-sm font-medium">
-                      {selectedReview.assignedDate}
+                      {selectedAssignment._creationTime
+                        ? new Date(selectedAssignment._creationTime).toLocaleDateString("en-GB", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                        })
+                        : "N/A"}
                     </p>
                   </div>
                   <div>
@@ -1154,7 +876,13 @@ export default function ReviewerDashboardPage() {
                       Review deadline
                     </p>
                     <p className="mt-1 text-sm font-medium">
-                      {selectedReview.deadline}
+                      {selectedAssignment.reviewDeadline
+                        ? new Date(selectedAssignment.reviewDeadline).toLocaleDateString("en-GB", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                        })
+                        : "N/A"}
                     </p>
                   </div>
                 </div>
@@ -1164,20 +892,76 @@ export default function ReviewerDashboardPage() {
                     Abstract
                   </h3>
                   <p className="text-sm leading-7 text-slate-600">
-                    {selectedReview.abstract}
+                    {selectedAssignment.paper?.abstract}
                   </p>
                 </div>
+
+                {/* <a
+                  href={selectedAssignment.paper?.paperUrl ?? undefined}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`inline-flex w-full tablet:w-auto items-center justify-center rounded-md border border-input px-4 py-2 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground ${!selectedAssignment.paper?.paperUrl
+                    ? "pointer-events-none opacity-50"
+                    : ""
+                    }`}
+                  aria-disabled={!selectedAssignment.paper?.paperUrl}
+                >
+                  <LuArrowUpRight className="mr-2 h-4 w-4" />
+                  View manuscript
+                </a> */}
+
+                {/* <Button
+                  variant="outline"
+                  className="w-full tablet:w-auto"
+                  disabled={!selectedAssignment.paper?.paperUrl}
+                  onClick={() => {
+                    const fileUrl = selectedAssignment.paper?.paperUrl;
+
+                    if (!fileUrl) return;
+
+                    const link = document.createElement("a");
+                    link.href = fileUrl;
+                    link.download = `${selectedAssignment.paper?.paperTitle || "manuscript"}.pdf`;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                  }}
+                >
+                  <LuArrowDownToLine className="mr-2 h-4 w-4" />
+                  Download manuscript
+                </Button> */}
 
                 <Button
                   variant="outline"
                   className="w-full tablet:w-auto"
-                  onClick={() => {
-                    if (selectedReview.fileUrl) {
-                      window.open(
-                        selectedReview.fileUrl,
-                        "_blank",
-                        "noopener,noreferrer"
-                      );
+                  disabled={!selectedAssignment.paper?.paperUrl}
+                  onClick={async () => {
+                    const fileUrl = selectedAssignment.paper?.paperUrl;
+
+                    if (!fileUrl) return;
+
+                    try {
+                      const response = await fetch(fileUrl);
+
+                      if (!response.ok) {
+                        throw new Error("Failed to download manuscript");
+                      }
+
+                      const blob = await response.blob();
+                      const blobUrl = window.URL.createObjectURL(blob);
+
+                      const link = document.createElement("a");
+                      link.href = blobUrl;
+                      link.download = `${selectedAssignment.paper?.paperTitle || "manuscript"}.pdf`;
+
+                      document.body.appendChild(link);
+                      link.click();
+                      document.body.removeChild(link);
+
+                      window.URL.revokeObjectURL(blobUrl);
+                    } catch (error) {
+                      console.error("Download error:", error);
+                      toast.error("Unable to download manuscript.");
                     }
                   }}
                 >
@@ -1185,43 +969,8 @@ export default function ReviewerDashboardPage() {
                   Download manuscript
                 </Button>
 
-                {selectedReview.status === "invited" && (
-                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
-                    <p className="text-sm font-semibold text-amber-900">
-                      Review invitation
-                    </p>
-                    <p className="mt-1 text-xs leading-5 text-amber-800">
-                      Please accept or decline this invitation.
-                      Accepting it will allow you to submit your
-                      evaluation.
-                    </p>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <Button
-                        size="sm"
-                        onClick={() =>
-                          handleAcceptInvitation(selectedReview)
-                        }
-                        className="bg-emerald-600 hover:bg-emerald-700"
-                      >
-                        <LuCheck className="mr-2 h-4 w-4" />
-                        Accept invitation
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() =>
-                          handleDeclineInvitation(selectedReview)
-                        }
-                      >
-                        <LuX className="mr-2 h-4 w-4" />
-                        Decline
-                      </Button>
-                    </div>
-                  </div>
-                )}
-
-                {["accepted", "in_progress"].includes(
-                  selectedReview.status
+                {["submitted", "under_review"].includes(
+                  selectedAssignment.status
                 ) && (
                     <>
                       <Separator />
@@ -1318,7 +1067,7 @@ export default function ReviewerDashboardPage() {
                     </>
                   )}
 
-                {selectedReview.status === "submitted" && (
+                {/* {selectedAssignment.status === "submitted" && (
                   <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
                     <div className="flex items-center gap-2 text-emerald-800">
                       <LuCircleCheck className="h-5 w-5" />
@@ -1331,23 +1080,17 @@ export default function ReviewerDashboardPage() {
                       the editorial team if you need to make a
                       correction.
                     </p>
-                    {selectedReview.recommendation && (
+                    {selectedAssignment.recommendation && (
                       <p className="mt-3 text-sm font-medium text-emerald-900">
                         Recommendation:{" "}
-                        {selectedReview.recommendation.replace(
+                        {selectedAssignment.recommendation.replace(
                           "_",
                           " "
                         )}
                       </p>
                     )}
                   </div>
-                )}
-
-                {selectedReview.status === "declined" && (
-                  <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-                    You declined this review invitation.
-                  </div>
-                )}
+                )} */}
               </div>
 
               <DialogFooter>

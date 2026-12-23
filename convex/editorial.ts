@@ -9,79 +9,80 @@ import {
     ConvexError,
 } from "convex/values";
 import { Id } from "./_generated/dataModel";
+import { getAuthUserId } from "@convex-dev/auth/server";
 
 type AuditCategory =
-  | "team"
-  | "assignment"
-  | "paper"
-  | "review"
-  | "decision"
-  | "email"
-  | "auth"
-  | "system"
-  | "participant";
+    | "team"
+    | "assignment"
+    | "paper"
+    | "review"
+    | "decision"
+    | "email"
+    | "auth"
+    | "system"
+    | "participant";
 
-  type LogActivityArgs = {
-  adminId?: Id<"users">;
-  actorName: string;
-  actorEmail?: string;
-  actorRole?: "super-admin" | "editor" | "reviewer";
+type LogActivityArgs = {
+    adminId?: Id<"users">;
+    actorName: string;
+    actorEmail?: string;
+    actorRole?: "super-admin" | "editor" | "reviewer";
 
-  action: string;
-  category: AuditCategory;
-  description: string;
+    action: string;
+    category: AuditCategory;
+    description: string;
 
-  entityId?: string;
-  entityType?: string;
+    entityId?: string;
+    entityType?: string;
 
-  metadata?: unknown;
+    metadata?: unknown;
 };
 
 export async function logActivity(
-  ctx: MutationCtx,
-  args: LogActivityArgs
+    ctx: MutationCtx,
+    args: LogActivityArgs
 ) {
-  await ctx.db.insert("adminActivityLogs", {
-    ...args,
-    createdAt: Date.now(),
-  });
+    await ctx.db.insert("adminActivityLogs", {
+        ...args,
+        createdAt: Date.now(),
+    });
 }
 
 export const getAuditLogs = query({
-  args: {},
+    args: {},
 
-  handler: async (ctx) => {
-    const identity = await ctx.auth.getUserIdentity();
+    handler: async (ctx) => {
+        const identity = await ctx.auth.getUserIdentity();
 
-    if (!identity) {
-      throw new ConvexError("You must be logged in.");
-    }
+        if (!identity) {
+            throw new ConvexError("You must be logged in.");
+        }
 
-    const userId = identity.subject.split("|")[0] as Id<"users">;
+        const userId = identity.subject.split("|")[0] as Id<"users">;
 
-    const currentUser = await ctx.db.get(userId);
+        const currentUser = await ctx.db.get(userId);
 
-    if (!currentUser || currentUser.role !== "super-admin") {
-      throw new ConvexError(
-        "Only super-admins can view the activity log."
-      );
-    }
+        if (!currentUser || currentUser.role !== "super-admin") {
+            throw new ConvexError(
+                "Only super-admins can view the activity log."
+            );
+        }
 
-    return await ctx.db
-      .query("adminActivityLogs")
-      .withIndex("by_actor", q => 
-        q.eq("adminId", userId)
-      )
-      .order("desc")
-      .collect();
-  },
+        return await ctx.db
+            .query("adminActivityLogs")
+            .withIndex("by_actor", q =>
+                q.eq("adminId", userId)
+            )
+            .order("desc")
+            .collect();
+    },
 });
 
 export const getEditorialDashboard = query({
     args: {},
 
     handler: async (ctx, args) => {
-        
+
 
         const [papers, users, assignments] = await Promise.all([
             ctx.db.query("submittedPapers").collect(),
@@ -142,7 +143,7 @@ export const getEditorialPapers = query({
     args: {},
 
     handler: async (ctx, args) => {
-    
+
         const papers = await ctx.db
             .query("submittedPapers")
             .collect();
@@ -226,6 +227,25 @@ export const updateReviewStatus = mutation({
     },
 
     handler: async (ctx, args) => {
+
+        const userId = await getAuthUserId(ctx);
+
+        if (!userId) {
+            throw new ConvexError("You must be logged in.");
+        }
+
+        const reviewer = await ctx.db.get(userId);
+
+        if (
+            !reviewer ||
+            reviewer.role !== "reviewer" ||
+            reviewer.status !== "active"
+        ) {
+            throw new ConvexError(
+                "You are not authorized to access reviewer assignments."
+            );
+        }
+
 
         const review = await ctx.db.get(args.reviewId);
 

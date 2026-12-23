@@ -1,18 +1,20 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import {
     LuArrowLeft,
     LuArrowRight,
+    LuEye,
+    LuEyeOff,
     LuShieldCheck,
 } from "react-icons/lu"
 import { MdOutlineEmail } from "react-icons/md"
 import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "@/convex/_generated/api";
-import { useConvex } from "convex/react";
+import { useConvex, useConvexAuth } from "convex/react";
 import { toast } from "sonner"
 import { useRouter } from "next/navigation"
 import { TbLockPassword } from "react-icons/tb"
@@ -22,17 +24,61 @@ import { TbLockPassword } from "react-icons/tb"
 export default function EditorLoginPage() {
 
     const { signIn } = useAuthActions();
-    const [step, setStep] = useState<"signUp" | "signIn">("signIn");
     const convex = useConvex();
-    const [email, setEmail] = useState("")
-    const [password, setPassword] = useState("")
+    const [email, setEmail] = useState("");
+    const [password, setPassword] = useState("");
+    const [showPassword, setShowPassword] = useState(false);
     const [message, setMessage] = useState("");
-    const [isSubmitting, setIsSubmitting] = useState(false)
-    const [emailError, setEmailError] = useState("")
-    const [passwordError, setPasswordError] = useState("")
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [emailError, setEmailError] = useState("");
+    const [passwordError, setPasswordError] = useState("");
     const [emailTouched, setEmailTouched] = useState(false);
     const [passwordTouched, setPasswordTouched] = useState(false);
     const router = useRouter();
+    const { isLoading: authLoading, isAuthenticated } = useConvexAuth();
+    const [isCheckingSession, setIsCheckingSession] = useState(true);
+
+    useEffect(() => {
+        if (authLoading) return;
+
+        let cancelled = false;
+
+        const checkAuthenticatedEditor = async () => {
+            if (!isAuthenticated) {
+                setIsCheckingSession(false);
+                return;
+            }
+
+            try {
+                const editor = await convex.query(
+                    api.registration.getCurrentEditor
+                );
+
+                if (cancelled) return;
+
+                if (editor?.id) {
+                    const editorId = editor.id.slice(0, 10);
+
+                    router.replace(`/admin/editor/admin-${editorId}`);
+                    router.refresh();
+                    return;
+                }
+
+                setIsCheckingSession(false);
+            } catch (error) {
+                if (!cancelled) {
+                    console.error("Editor session check failed:", error);
+                    setIsCheckingSession(false);
+                }
+            }
+        };
+
+        checkAuthenticatedEditor();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [authLoading, isAuthenticated, convex, router]);
 
     const validateEmail = (email: string): string | null => {
         const trimmedEmail = email.trim();
@@ -111,9 +157,7 @@ export default function EditorLoginPage() {
 
             const editor = await convex.query(api.registration.getCurrentEditor);
 
-            const editorId = editor?.id.slice(0,10)
-
-            toast.success("Login successful!");
+            const editorId = editor?.id.slice(0, 10);
 
             router.replace(`/admin/editor/admin-${editorId}`);
             router.refresh();
@@ -137,7 +181,20 @@ export default function EditorLoginPage() {
 
         }
     };
-    
+
+    if (authLoading || isCheckingSession) {
+        return (
+            <main className="flex min-h-screen items-center justify-center bg-[#07111f] text-white">
+                <div className="flex flex-col items-center gap-4">
+                    <div className="h-8 w-8 animate-spin rounded-full border-2 border-blue-500/20 border-t-blue-500" />
+                    <p className="text-xs font-medium tracking-wider text-white/50">
+                        VERIFYING SESSION...
+                    </p>
+                </div>
+            </main>
+        );
+    }
+
     return (
         <main className="min-h-screen bg-[#07111f] text-white">
             <div className="relative flex min-h-screen overflow-hidden">
@@ -356,10 +413,23 @@ export default function EditorLoginPage() {
                                             setPasswordTouched(true);
                                             setPasswordError(validatePassword(password) || "");
                                         }}
-                                        type="password"
+                                        type={showPassword ? "text" : "password"}
                                         placeholder="••••••••"
-                                        className={`h-12 rounded-none border-white/10 bg-white/[0.035] pl-11 text-sm text-white placeholder:text-white/25 focus-visible:border-blue-500 focus-visible:ring-1 focus-visible:ring-blue-500/30 ${passwordTouched && passwordError ? 'border-red-500 focus:ring-red-500' : passwordTouched && !passwordError ? 'border-blue-500 focus:ring-blue-500' : ''}`}
+                                        className={`h-12 rounded-none border-white/10 bg-white/[0.035] pl-11 pr-11 text-sm text-white placeholder:text-white/25 focus-visible:border-blue-500 focus-visible:ring-1 focus-visible:ring-blue-500/30 ${passwordTouched && passwordError ? 'border-red-500 focus:ring-red-500' : passwordTouched && !passwordError ? 'border-blue-500 focus:ring-blue-500' : ''}`}
                                     />
+
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowPassword(!showPassword)}
+                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 transition-colors hover:text-white"
+                                        aria-label={showPassword ? "Hide password" : "Show password"}
+                                    >
+                                        {showPassword ? (
+                                            <LuEyeOff size={18} />
+                                        ) : (
+                                            <LuEye size={18} />
+                                        )}
+                                    </button>
 
                                 </div>
                                 {passwordTouched && passwordError && (
